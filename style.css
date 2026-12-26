@@ -69,6 +69,9 @@ summary::-webkit-details-marker{display:none}
 summary i{background:var(--c);border-radius:2px}
 summary b{font-variant-numeric:tabular-nums}
 summary span{overflow-wrap:anywhere}
+.rec+.stay{margin-left:6px}
+.rec.stay{border-color:var(--go);color:var(--go)}
+.tight{display:block;margin-top:4px;color:var(--maybe);font-size:.9rem}
 .beaten:not([open]) summary{opacity:.5;filter:grayscale(1)}
 .clash{display:block;color:var(--hot);font-size:.9rem}
 .set{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 12px}

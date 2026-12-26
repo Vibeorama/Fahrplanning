@@ -78,5 +78,12 @@ const plan=async c=>{await p.evaluate(c=>{localStorage.clear();localStorage['fah
 for(const k of ['yes','prio','fun'])assert.deepEqual(await plan({g1:k,g2:'maybe',g3:'maybe'}),['Talk number 2']);
 assert.deepEqual(await plan({g1:'maybe',g2:'maybe'}),[]);assert.deepEqual(await plan({g1:'no',g2:'maybe'}),[]);assert.deepEqual(await plan({g1:'yes',g2:'prio'}),[]);
 
+// short changes between two highest-pri talks (g4 ends 12:00, g5 follows)
+const change=async(room,start,c)=>{Object.assign(all[4],{room,start,date:`2026-12-28T${start}:00+01:00`});await plan(c);await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('updated'));return p.locator('.tight,.stay').allTextContents()};
+const both={g4:'yes',g5:'yes'};
+assert.deepEqual(await change('Two','12:14',both),['⚠ Only 14 min to get to Two for Talk number 5']);
+assert.deepEqual(await change('Two','12:15',both),[]);assert.deepEqual(await change('One','12:05',both),['Stay in room']);
+assert.deepEqual(await change('Two','12:05',{g4:'yes',g5:'prio'}),[]);assert.deepEqual(await change('Two','11:55',both),[]);
+
 assert.deepEqual(errs.filter(e=>!e.includes('ERR_FAILED')),[]); // the API stays blocked on purpose
 console.log('PASS');await b.close();s.close()})().catch(e=>{console.error(e);process.exit(1)});

@@ -178,6 +178,8 @@ function setGerman(hide) {
 }
 
 /* ---------- plan ---------- */
+const CHANGE_MINS = 15; // less than this between rooms gets a warning
+
 function drawPlan() {
   const all = filtered();
   $('left').textContent = data ? `${queue().length} left` : '';
@@ -191,7 +193,7 @@ function drawPlan() {
   }), el('button', { id: 'edit', textContent: editing ? 'Done' : 'Edit lists', onclick: () => { editing = !editing; drawPlan(); } }));
   drawEditor();
   const picked = (...ks) => (data?.talks || []).filter(t => ks.includes(kind(t)));
-  const firm = picked('yes', 'prio'), aboveMaybe = picked('yes', 'prio', 'fun');
+  const top = picked('yes'), firm = picked('yes', 'prio'), aboveMaybe = picked('yes', 'prio', 'fun');
   const out = [];
   let date;
   for (const t of all) {
@@ -200,12 +202,18 @@ function drawPlan() {
     if (t.date !== date) { date = t.date; out.push(el('h2', { textContent: dayName(t) })); }
     const rivals = firm.includes(t) ? firm : k === 'maybe' ? aboveMaybe : [];
     const clash = rivals.filter(o => o !== t && o.ts < t.ts + t.mins * 6e4 && t.ts < o.ts + o.mins * 6e4);
+    // Highest pri talks starting less than 15 minutes after this one ends.
+    const gap = o => Math.round((o.ts - t.ts) / 6e4) - t.mins;
+    const next = k === 'yes' ? top.filter(o => o !== t && gap(o) >= 0 && gap(o) < CHANGE_MINS) : [];
     // A maybe that collides with something better is greyed out, not hidden.
     const d = el('details', { className: k === 'maybe' && clash.length ? 'beaten' : '' },
       el('summary', {}, el('i'), el('b', { textContent: t.start }),
         el('span', {}, el('strong', { textContent: t.title }),
           el('div', { className: 'meta', textContent: `${t.room} · ${t.mins} min · ${KINDS[k][0]}` }), recLabel(t),
-          clash.length && el('span', { className: 'clash', textContent: `Overlaps ${clash.map(o => o.title).join(', ')}` }))),
+          clash.length && el('span', { className: 'clash', textContent: `Overlaps ${clash.map(o => o.title).join(', ')}` }),
+          ...next.map(o => o.room === t.room
+            ? el('span', { className: 'rec stay', textContent: 'Stay in room' })
+            : el('span', { className: 'tight', textContent: `⚠ Only ${gap(o)} min to get to ${o.room} for ${o.title}` })))),
       ...body(t),
       el('div', { className: 'set' }, ...Object.entries(KINDS).map(([n, [name, color]]) => {
         const b = el('button', { textContent: name, onclick: () => { choose(t.id, n); drawPlan(); } });
