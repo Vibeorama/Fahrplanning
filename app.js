@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 // Highest priority first. Keys are what's stored in browsers: 'yes' means
 // "Highest pri" and 'prio' means "Yes". Rename labels freely, never the keys.
 const KINDS = {
-  yes: ['Highest pri', 'var(--yes)'], prio: ['Yes', 'var(--prio)'],
+  yes: ['Highest pri', 'var(--hot)'], prio: ['Yes', 'var(--go)'],
   fun: ['Pure fun', 'var(--fun)'],
   maybe: ['Maybe', 'var(--maybe)'], no: ['No', 'var(--no)'],
 };
