@@ -10,6 +10,7 @@ const KINDS = {
 let data = await readSchedule();
 let choices = load('choices', {});   // talk id -> prio | yes | maybe | no
 let history = load('history', []);   // [id, previous choice]
+let settings = { hideGerman: true, ...load('settings', {}) };
 let shown = new Set(['prio', 'yes', 'maybe']);
 let view = 'sort';
 
@@ -22,7 +23,10 @@ function el(tag, props = {}, ...kids) {
 const inTrack = (t, v) => !v || (v === 'main' ? !!t.track : v === 'other' ? !t.track : t.track === v.slice(2));
 const filtered = () => (data?.talks || []).filter(t =>
   (!$('day').value || t.date === $('day').value) && inTrack(t, $('track').value));
-const queue = () => filtered().filter(t => !choices[t.id] && t.ts + t.mins * 6e4 > Date.now());
+// German only (or Swiss German); bilingual and unlabelled events stay.
+const isGerman = t => { const l = t.lang.toLowerCase().split(/[^a-z]+/).filter(Boolean); return l.length > 0 && l.every(x => ['de', 'gsw'].includes(x)); };
+// Applies to sorting only, so German talks already picked stay in the plan.
+const queue = () => filtered().filter(t => !choices[t.id] && !(settings.hideGerman && isGerman(t)) && t.ts + t.mins * 6e4 > Date.now());
 const dayName = t => `Day ${t.day}, ${new Date(t.date + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`;
 const say = m => { $('status').textContent = m; };
 
@@ -127,8 +131,15 @@ function undo() {
   save('choices', choices); save('history', history);
   // Make sure the restored talk is visible even if filters changed since.
   const t = data?.talks.find(t => t.id === id);
+  if (t && isGerman(t) && !choices[id]) setGerman(false);
   if (t && !filtered().includes(t)) $('day').value = $('track').value = '';
   drawDeck();
+}
+
+function setGerman(hide) {
+  settings.hideGerman = hide;
+  save('settings', settings);
+  $('german').setAttribute('aria-pressed', hide);
 }
 
 /* ---------- plan ---------- */
@@ -211,6 +222,7 @@ $('tab-plan').onclick = () => show('plan');
 $('day').onchange = $('track').onchange = draw;
 for (const k in KINDS) $(k).onclick = () => decide(k);
 $('undo').onclick = undo;
+$('german').onclick = () => { setGerman(!settings.hideGerman); draw(); };
 $('reload').onclick = refresh;
 $('file').onchange = async e => {
   const f = e.target.files[0];
@@ -253,7 +265,7 @@ document.addEventListener('keydown', e => {
   if (k) { e.preventDefault(); decide(k); } else if (e.key === 'u') undo();
 });
 
-filters(); show('sort');
+setGerman(settings.hideGerman); filters(); show('sort');
 refresh();
 
 navigator.storage?.persist?.().catch(() => {});

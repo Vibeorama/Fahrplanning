@@ -39,5 +39,13 @@ await p.click('#no');assert.deepEqual(await ch(),{g1:'yes',gone:'prio',g2:'no'})
 // unreadable data is set aside, not overwritten
 await p.evaluate(()=>{localStorage['fahrplanning.choices']='{broken'});await p.reload();await p.waitForSelector('.card');await p.click('#no');assert.equal(await p.evaluate(()=>localStorage['fahrplanning.choices.unreadable']),'{broken');
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
+// language filter: hides German-only, keeps bilingual, remembered, leaves the plan alone
+const f2=JSON.parse(fx);const all=f2.schedule.conference.days.flatMap(d=>Object.values(d.rooms).flat());all.forEach(e=>e.language={1:'de',2:'de, en',3:'de, gsw',4:null}[e.id]??'en');
+await c.unroute('https://api.events.ccc.de/**');await c.route('https://api.events.ccc.de/**',r=>r.fulfill({json:f2,headers:{'access-control-allow-origin':'*'}}));
+await p.evaluate(()=>{localStorage.clear()});await p.reload();const left=n=>p.waitForFunction(n=>document.querySelector('#left').textContent===n+' left',n,{timeout:5000});
+await left(3);await p.click('#german');await left(5);await p.click('#yes');await p.reload();await left(4);
+await p.click('#german');await left(3);await p.click('#tab-plan');assert.equal(await p.locator('#list details').count(),1);
+await p.click('#tab-sort');await p.click('#undo');await left(5);assert.deepEqual(await ch(),{});
+
 assert.deepEqual(errs.filter(e=>!e.includes('ERR_FAILED')),[]); // the API stays blocked on purpose
 console.log('PASS');await b.close();s.close()})().catch(e=>{console.error(e);process.exit(1)});

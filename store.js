@@ -3,14 +3,14 @@
 // COMPATIBILITY: people have real choices stored under these keys. Never rename a
 // key or change the shape ({ eventGuid: 'prio' | 'yes' | 'maybe' | 'no' }) without
 // migrating the old data here and adding a case to test/test.js.
-export const KEYS = { choices: 'fahrplanning.choices', history: 'fahrplanning.history' };
+export const KEYS = { choices: 'fahrplanning.choices', history: 'fahrplanning.history', settings: 'fahrplanning.settings' };
 const LEGACY = { choices: 'choices', history: 'history' }; // first release, un-namespaced
 const VERDICTS = ['prio', 'yes', 'maybe', 'no'];
 
 export function load(name, fallback) {
   let raw = null;
   try {
-    raw = localStorage.getItem(KEYS[name]) ?? localStorage.getItem(LEGACY[name]);
+    raw = localStorage.getItem(KEYS[name]) ?? (LEGACY[name] ? localStorage.getItem(LEGACY[name]) : null);
     return JSON.parse(raw) ?? fallback;
   } catch {
     // Keep unreadable data aside rather than letting the next save destroy it.

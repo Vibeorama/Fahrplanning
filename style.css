@@ -13,8 +13,10 @@ header{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 16px;widt
 nav{display:flex}
 nav button{border-radius:8px 0 0 8px;flex:1}
 nav button+button{border-radius:0 8px 8px 0;border-left:0}
-nav [aria-pressed=true]{background:var(--fg);color:var(--bg);font-weight:600}
-#left{align-self:center;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+#side{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap}
+#german{padding:0 8px;font-size:.88rem}
+nav [aria-pressed=true],#german[aria-pressed=true]{background:var(--fg);color:var(--bg);font-weight:600}
+#left{margin-left:auto;font-size:.88rem;color:var(--dim);font-variant-numeric:tabular-nums}
 select{min-width:0;width:100%;text-overflow:ellipsis}
 main{flex:1;min-height:0;width:100%;max-width:640px;margin:auto;padding:0 16px 12px}
 #sort{display:flex;flex-direction:column;gap:12px}
