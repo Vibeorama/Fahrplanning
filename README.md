@@ -11,10 +11,12 @@ Swipe through the 40C3 Fahrplan.
 | Highest pri | button | h |
 | Undo | button | u |
 
-**Plan** lists your picks by time and flags overlaps between Highest pri and Yes talks. A Maybe that overlaps a Highest pri, Yes or Pure fun talk is greyed out. With less than 15 minutes between two Highest pri talks, the first one shows a warning, or **Stay in room** if both are in the same room.
+**Plan** lists your picks by time and flags overlaps between Highest pri and Yes talks. A Maybe that overlaps a Highest pri, Yes or Pure fun talk is greyed out. With less than 15 minutes between two Highest pri or Yes talks, the first one shows a warning, or **Stay in room** if both are in the same room.
 **Hide German** (on by default) skips German-only events while sorting. Bilingual events and your existing picks stay.
 Every event is labelled **Recorded**, **Not recorded** or **Recording unknown** (neither the event nor its room says), and you can filter by it.
 The schedule loads live from `api.events.ccc.de`.
+
+**Share** on any event shows a QR code and sends a link to just that event. It never includes your choices.
 
 **Edit lists** in Plan adds your own lists (each gets a button) and removes ones you don't use. Removed lists can be brought back with their talks. Maybe and No (the swipes) stay.
 

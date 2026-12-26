@@ -71,12 +71,88 @@ function body(t) {
   ];
 }
 
+const where = t => [
+  el('div', { className: 'when', textContent: `${dayName(t)}, ${t.start}` }),
+  el('div', { className: 'meta', textContent: t.room }), recLabel(t),
+];
+// One button per list, with the talk's current one highlighted.
+function listButtons(t, after) {
+  return Object.entries(KINDS).map(([n, [name, color]]) => {
+    const b = el('button', { textContent: name, onclick: () => { choose(t.id, n); after(); } });
+    b.style.setProperty('--c', color);
+    b.setAttribute('aria-pressed', n === kind(t));
+    return b;
+  });
+}
+
+/* ---------- sharing one event ---------- */
+const shareButton = t => el('button', { className: 'share', textContent: 'Share', onclick: () => openShare(t) });
+const eventLink = t => new URL('./', location.href).href.split(/[?#]/)[0] + '#event=' + encodeURIComponent(t.id);
+
+function openShare(t) {
+  const url = eventLink(t), note = el('p', { className: 'meta', role: 'status' });
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(url); note.textContent = 'Link copied.'; }
+    catch { note.replaceChildren('Copy this link: ', el('span', { className: 'link', textContent: url })); }
+  };
+  // Only the event goes into the link, never your lists or choices.
+  const send = async () => {
+    try { await navigator.share({ title: t.title, text: `${t.title}\n${dayName(t)}, ${t.start}, ${t.room}`, url }); }
+    catch (e) { if (e.name !== 'AbortError') copy(); }
+  };
+  const code = el('div', { className: 'qr', role: 'img', ariaLabel: `QR code for ${t.title}` });
+  // Loaded on demand: right after an update from an older version this file may not be
+  // saved yet, and the app itself has to start offline regardless.
+  import('./qr.js').then(m => code.append(m.qrSvg(url)), () => { code.remove(); note.textContent = 'The QR code needs a connection this once. The link works.'; });
+  $('dialog').replaceChildren(
+    el('h2', { textContent: t.title }), el('p', { className: 'meta', textContent: `${dayName(t)}, ${t.start}, ${t.room}` }),
+    code,
+    el('div', { className: 'row' }, navigator.share && el('button', { className: 'main', textContent: 'Share link', onclick: send }),
+      el('button', { textContent: 'Copy link', onclick: copy }), closeButton()), note);
+  openDialog();
+}
+function openDialog() {
+  if (!$('dialog').open) $('dialog').showModal();
+  $('dialog').focus(); // not the first button, which would look preselected
+}
+const closeButton = () => el('button', { textContent: 'Close', onclick: () => $('dialog').close() });
+
+// Opened from a shared link or QR code.
+let wanted = null;
+function readLink() {
+  const m = location.hash.match(/^#event=(.+)$/);
+  if (!m) return;
+  try { wanted = decodeURIComponent(m[1]); } catch { wanted = m[1]; }
+  window.history.replaceState(null, '', location.pathname + location.search);
+  openWanted();
+}
+function openWanted(final) {
+  if (!wanted) return;
+  const t = data?.talks.find(t => t.id === wanted);
+  if (!t && !final) return; // may still arrive with the refresh
+  wanted = null;
+  if (t) showEvent(t);
+  else {
+    $('dialog').replaceChildren(el('h2', { textContent: 'Event not found' }),
+      el('p', { textContent: 'It may have been removed from the Fahrplan, or you are offline and your saved copy is older.' }),
+      el('div', { className: 'row' }, closeButton()));
+    openDialog();
+  }
+}
+function showEvent(t) {
+  const x = closeButton();
+  x.className = 'share';
+  $('dialog').replaceChildren(x, ...where(t), el('h2', { textContent: t.title }),
+    el('div', { className: 'set' }, ...listButtons(t, () => { draw(); showEvent(t); })),
+    ...body(t).filter(Boolean));
+  openDialog();
+}
+
 /* ---------- sorting ---------- */
 function card(t, next) {
   const c = el('article', { className: 'card' + (next ? ' next' : ''), inert: !!next },
     el('div', { className: 'scroll', tabIndex: 0 },
-      el('div', { className: 'when', textContent: `${dayName(t)}, ${t.start}` }),
-      el('div', { className: 'meta', textContent: t.room }), recLabel(t),
+      shareButton(t), ...where(t),
       el('h1', { textContent: t.title }), ...body(t)),
     el('div', { className: 'stamp maybe', textContent: 'MAYBE' }),
     el('div', { className: 'stamp no', textContent: 'NO' }));
@@ -136,7 +212,7 @@ function swipe(c) {
     n.style.opacity = Math.min(1, Math.max(0, -dx / 90));
   };
   c.addEventListener('pointerdown', e => {
-    if (!e.isPrimary || e.button || e.target.closest('a')) return;
+    if (!e.isPrimary || e.button || e.target.closest('a, button')) return;
     x0 = e.clientX; dx = 0; t0 = e.timeStamp;
     c.classList.remove('back');
   });
@@ -193,7 +269,7 @@ function drawPlan() {
   }), el('button', { id: 'edit', textContent: editing ? 'Done' : 'Edit lists', onclick: () => { editing = !editing; drawPlan(); } }));
   drawEditor();
   const picked = (...ks) => (data?.talks || []).filter(t => ks.includes(kind(t)));
-  const top = picked('yes'), firm = picked('yes', 'prio'), aboveMaybe = picked('yes', 'prio', 'fun');
+  const firm = picked('yes', 'prio'), aboveMaybe = picked('yes', 'prio', 'fun');
   const out = [];
   let date;
   for (const t of all) {
@@ -202,9 +278,9 @@ function drawPlan() {
     if (t.date !== date) { date = t.date; out.push(el('h2', { textContent: dayName(t) })); }
     const rivals = firm.includes(t) ? firm : k === 'maybe' ? aboveMaybe : [];
     const clash = rivals.filter(o => o !== t && o.ts < t.ts + t.mins * 6e4 && t.ts < o.ts + o.mins * 6e4);
-    // Highest pri talks starting less than 15 minutes after this one ends.
+    // Highest pri and Yes talks starting less than 15 minutes after this one ends.
     const gap = o => Math.round((o.ts - t.ts) / 6e4) - t.mins;
-    const next = k === 'yes' ? top.filter(o => o !== t && gap(o) >= 0 && gap(o) < CHANGE_MINS) : [];
+    const next = firm.includes(t) ? firm.filter(o => o !== t && gap(o) >= 0 && gap(o) < CHANGE_MINS) : [];
     // A maybe that collides with something better is greyed out, not hidden.
     const d = el('details', { className: k === 'maybe' && clash.length ? 'beaten' : '' },
       el('summary', {}, el('i'), el('b', { textContent: t.start }),
@@ -215,12 +291,8 @@ function drawPlan() {
             ? el('span', { className: 'rec stay', textContent: 'Stay in room' })
             : el('span', { className: 'tight', textContent: `⚠ Only ${gap(o)} min to get to ${o.room} for ${o.title}` })))),
       ...body(t),
-      el('div', { className: 'set' }, ...Object.entries(KINDS).map(([n, [name, color]]) => {
-        const b = el('button', { textContent: name, onclick: () => { choose(t.id, n); drawPlan(); } });
-        b.style.setProperty('--c', color);
-        b.setAttribute('aria-pressed', n === k);
-        return b;
-      }), el('button', { textContent: 'Sort again', onclick: () => { choose(t.id, null); drawPlan(); } })));
+      el('div', { className: 'set' }, ...listButtons(t, drawPlan),
+        el('button', { textContent: 'Sort again', onclick: () => { choose(t.id, null); drawPlan(); } }), shareButton(t)));
     d.style.setProperty('--c', KINDS[k][1]);
     out.push(d);
   }
@@ -315,6 +387,10 @@ $('day').onchange = $('track').onchange = $('rec').onchange = draw;
 for (const k of FIXED) $(k).onclick = () => decide(k);
 $('add').onsubmit = e => { e.preventDefault(); addList($('new-list').value); };
 $('undo').onclick = undo;
+$('dialog').onclick = e => { // a tap on the backdrop closes it
+  const r = $('dialog').getBoundingClientRect();
+  if (e.target === $('dialog') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('dialog').close();
+};
 $('german').onclick = () => { setGerman(!settings.hideGerman); draw(); };
 $('reload').onclick = refresh;
 $('file').onchange = async e => {
@@ -359,13 +435,15 @@ addEventListener('storage', e => {
   choices = load('choices', {}); history = load('history', []); draw();
 });
 document.addEventListener('keydown', e => {
-  if (view !== 'sort' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('select')) return;
+  if (view !== 'sort' || $('dialog').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('select')) return;
   const k = { ArrowLeft: 'no', ArrowRight: 'maybe', y: 'prio', f: 'fun', h: 'yes' }[e.key];
   if (KINDS[k]) { e.preventDefault(); decide(k); } else if (e.key === 'u') undo();
 });
 
 setGerman(settings.hideGerman); filters(); show('sort');
-refresh();
+addEventListener('hashchange', readLink);
+readLink();
+refresh().then(() => openWanted(true));
 
 navigator.storage?.persist?.().catch(() => {});
 const offline = m => { $('offline').textContent = m; };
