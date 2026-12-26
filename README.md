@@ -14,7 +14,10 @@ Swipe through the 40C3 Fahrplan.
 **Plan** lists your picks by time and flags overlaps between Highest pri and Yes talks.
 **Hide German** (on by default) skips German-only events while sorting. Bilingual events and your existing picks stay.
 Every event is labelled **Recorded**, **Not recorded** or **Recording unknown** (neither the event nor its room says), and you can filter by it.
-The schedule loads live from `api.events.ccc.de`. 
+The schedule loads live from `api.events.ccc.de`.
+
+**Edit lists** in Plan adds your own lists (each gets a button) and removes ones you don't use. Removed lists can be brought back with their talks. Maybe and No (the swipes) stay.
+
 ## Offline and your data
 
 - After one load online, the app and schedule work without a connection. On a phone, add it to the home screen: iOS may delete data of sites you only visit in the browser.

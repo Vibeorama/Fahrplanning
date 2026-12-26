@@ -33,9 +33,7 @@
 <main id="sort">
   <div id="deck"></div>
   <div id="actions">
-    <button id="prio" class="prio">Yes</button>
-    <button id="fun" class="fun">Pure fun</button>
-    <button id="yes" class="yes">Highest pri</button>
+    <div id="lists"></div>
     <button id="no" class="no">← No</button>
     <button id="undo">Undo</button>
     <button id="maybe" class="maybe">Maybe →</button>
@@ -44,6 +42,14 @@
 
 <main id="plan" hidden>
   <div id="chips"></div>
+  <section id="editor" aria-label="Edit lists" hidden>
+    <ul id="rows"></ul>
+    <form id="add">
+      <input id="new-list" maxlength="20" placeholder="New list name" aria-label="New list name" autocomplete="off">
+      <button>Add</button>
+    </form>
+    <p id="list-status" class="meta" role="status"></p>
+  </section>
   <div id="list"></div>
   <footer>
     <button id="reload">Refresh Fahrplan</button>

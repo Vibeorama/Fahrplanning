@@ -42,14 +42,26 @@ a{color:inherit}
 .stamp.no{right:18px;background:var(--no)}
 #actions{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;flex:none}
 #actions button{grid-column:span 2;padding:0 6px}
-#actions .prio,#actions .fun,#actions .yes{line-height:1.2;min-height:58px;font-weight:700;color:var(--bg);border:0}
-.prio{background:var(--go)}#actions .yes{background:var(--hot)}#actions .fun{background:var(--fun)}
+#lists{grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}
+#lists:empty{display:none}
+#actions #lists button{grid-column:auto;line-height:1.2;min-height:58px;font-weight:700;color:var(--bg);border:0;overflow-wrap:anywhere}
+#actions #lists.many button{min-height:46px;font-size:.92rem}
 #actions .no{border-color:var(--no)}#actions .maybe{border-color:var(--maybe)}
 .empty{height:100%;display:grid;place-content:center;text-align:center;gap:12px;color:var(--dim)}
 #plan{overflow-y:auto}
 #chips{display:flex;flex-wrap:wrap;gap:8px}
 #chips button{border-radius:22px;padding:0 12px}
 #chips [aria-pressed=true]{background:var(--c);color:var(--bg);border-color:var(--c);font-weight:600}
+#editor{margin-top:12px;padding:4px 14px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+#rows{list-style:none;margin:0;padding:0}
+#rows li{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--line)}
+#rows i{width:14px;height:14px;border-radius:4px;background:var(--c);flex:none}
+#rows span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+#rows .off i{opacity:.35}#rows .off span{color:var(--dim)}
+#add{display:flex;gap:8px;margin-top:12px}
+#new-list{flex:1;min-width:0;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px}
+#new-list::placeholder{color:var(--dim)}
+#list-status{margin:8px 0 0}#list-status:empty{display:none}
 #list h2{font-size:1.1rem;margin:24px 0 4px}
 details{border-top:1px solid var(--line)}
 summary{display:grid;grid-template-columns:4px 3.2rem 1fr;gap:12px;padding:12px 0;cursor:pointer;list-style:none}

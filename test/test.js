@@ -52,5 +52,26 @@ await p.reload();await p.waitForFunction(()=>document.querySelector('.card:not(.
 for(const [v,n] of [['yes',1],['no',3],['unknown',1]]){await p.selectOption('#rec',v);await left(n)}
 await p.selectOption('#rec','no');await p.click('#yes');await p.click('#tab-plan');assert.equal(await p.textContent('#list .rec'),'Not recorded');await p.selectOption('#rec','yes');assert.equal(await p.locator('#list details').count(),0);
 
+// lists: add, use, remove, bring back, back up
+await p.evaluate(()=>{localStorage.clear()});await p.reload();await left(3);await p.click('#german');await left(5);
+await p.click('#tab-plan');await p.click('#edit');
+const add=async n=>{await p.fill('#new-list',n);await p.click('#add button')};const st=()=>p.textContent('#list-status');
+await add('<b>Bring Mum</b>');await add('pure FUN');assert.match(await st(),/already exists/);await add('  ');assert.match(await st(),/Type a name/);
+const L=()=>p.evaluate(()=>JSON.parse(localStorage['fahrplanning.lists']));const id=(await L()).custom[0].id;assert.equal((await L()).custom.length,1);
+await p.click('#tab-sort');assert.equal(await p.textContent('#'+id),'<b>Bring Mum</b>');await p.click('#'+id);await p.click('#fun');await left(3);
+await p.reload();await left(3);assert.deepEqual(await ch(),{g1:id,g2:'fun'});
+await p.click('#tab-plan');assert.equal(await p.locator('#list details').count(),2);
+const [dl2]=await Promise.all([p.waitForEvent('download'),p.evaluate(()=>{navigator.canShare=()=>false;document.querySelector('#backup').click()})]);const saved2=fs.readFileSync(await dl2.path());
+await p.click('#edit');for(const n of ['<b>Bring Mum</b>','Pure fun'])await p.getByRole('button',{name:'Remove '+n}).click();
+assert.equal(await p.locator('#list details').count(),0);await p.reload();await left(5);assert.equal(await p.locator('#fun').count(),0);
+assert.deepEqual(await ch(),{g1:id,g2:'fun'});await p.keyboard.press('f');await left(5); // removed list's key does nothing
+await p.click('#tab-plan');await p.click('#edit');await p.getByRole('button',{name:'Bring back <b>Bring Mum</b>'}).click();await add('pure fun');await left(3);
+await p.evaluate(()=>{localStorage.clear()});await p.reload();await p.waitForSelector('.card');await p.click('#tab-plan');
+await p.setInputFiles('#restore',{name:'b.json',mimeType:'application/json',buffer:saved2});await p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Restored 2'));assert.equal(await p.locator('#list details').count(),2);
+await p.setInputFiles('#restore',{name:'b.json',mimeType:'application/json',buffer:saved});await p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Restored 3')); // older backup still works
+await p.click('#edit');for(let i=0;i<7;i++)await add('Extra list number '+i);assert.match(await st(),/maximum/);
+await p.click('#tab-sort');assert.equal(await p.locator('#lists button').count(),9);assert((await p.locator('#deck').boundingBox()).height>250,'card keeps room');
+assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
+
 assert.deepEqual(errs.filter(e=>!e.includes('ERR_FAILED')),[]); // the API stays blocked on purpose
 console.log('PASS');await b.close();s.close()})().catch(e=>{console.error(e);process.exit(1)});

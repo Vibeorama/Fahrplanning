@@ -1,20 +1,32 @@
 import { parse, fetchSchedule } from './schedule.js';
-import { load, save, readSchedule, writeSchedule, KEYS, exportChoices, importChoices } from './store.js';
+import { load, save, readSchedule, writeSchedule, KEYS, exportChoices, importChoices, cleanLists } from './store.js';
 
 const $ = id => document.getElementById(id);
 // Highest priority first. Keys are what's stored in browsers: 'yes' means
 // "Highest pri" and 'prio' means "Yes". Rename labels freely, never the keys.
-const KINDS = {
+const BUILTIN = {
   yes: ['Highest pri', 'var(--hot)'], prio: ['Yes', 'var(--go)'],
   fun: ['Pure fun', 'var(--fun)'],
   maybe: ['Maybe', 'var(--maybe)'], no: ['No', 'var(--no)'],
 };
 
+const FIXED = ['maybe', 'no']; // the two swipes
+const COLORS = ['#5fd6e0', '#ff8fcf', '#b5d44a', '#d9a066', '#8fb0ff', '#e6e08a'];
+const MAX_LISTS = 9; // more buttons would leave no room for the card
+let lists = cleanLists(load('lists', null)); // { custom: [{ id, name, color }], removed: [id] }
+let KINDS; // lists in use, highest priority first: id -> [name, color]
+const allLists = () => {
+  const { maybe, no, ...top } = BUILTIN;
+  return { ...top, ...Object.fromEntries(lists.custom.map(l => [l.id, [l.name, l.color]])), maybe, no };
+};
+const useLists = () => { KINDS = Object.fromEntries(Object.entries(allLists()).filter(([k]) => FIXED.includes(k) || !lists.removed.includes(k))); };
+useLists();
+
 let data = await readSchedule();
-let choices = load('choices', {});   // talk id -> key of KINDS
+let choices = load('choices', {});   // talk id -> list id
 let history = load('history', []);   // [id, previous choice]
 let settings = { hideGerman: true, ...load('settings', {}) };
-let shown = new Set(['yes', 'prio', 'fun', 'maybe']);
+let hidden = new Set(['no']); // lists switched off in the plan
 let view = 'sort';
 
 const REC = { yes: 'Recorded', no: 'Not recorded', unknown: 'Recording unknown' };
@@ -34,7 +46,9 @@ const filtered = () => (data?.talks || []).filter(t =>
 // German only (or Swiss German); bilingual and unlabelled events stay.
 const isGerman = t => { const l = t.lang.toLowerCase().split(/[^a-z]+/).filter(Boolean); return l.length > 0 && l.every(x => ['de', 'gsw'].includes(x)); };
 // Applies to sorting only, so German talks already picked stay in the plan.
-const queue = () => filtered().filter(t => !choices[t.id] && !(settings.hideGerman && isGerman(t)) && t.ts + t.mins * 6e4 > Date.now());
+// A talk whose list was removed counts as unsorted.
+const kind = t => KINDS[choices[t.id]] ? choices[t.id] : null;
+const queue = () => filtered().filter(t => !kind(t) && !(settings.hideGerman && isGerman(t)) && t.ts + t.mins * 6e4 > Date.now());
 const dayName = t => `Day ${t.day}, ${new Date(t.date + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`;
 const say = m => { $('status').textContent = m; };
 
@@ -78,9 +92,22 @@ function drawDeck() {
   else deck.append(el('div', { className: 'empty' },
     el('div', { textContent: !data ? 'No Fahrplan loaded.' : filtered().length ? 'Everything here is sorted.' : 'No talks match these filters.' }),
     el('button', { textContent: data ? 'See your plan' : 'Load a Fahrplan', onclick: () => show('plan') })));
-  for (const k in KINDS) $(k).disabled = !q.length;
+  drawButtons(!q.length);
   $('undo').disabled = !history.length;
   $('left').textContent = data ? `${q.length} left` : '';
+}
+
+function drawButtons(disabled) {
+  $('no').disabled = $('maybe').disabled = disabled;
+  // Fixed positions for the built-in ones, so the buttons people know never move.
+  const ids = ['prio', 'fun', 'yes', ...lists.custom.map(l => l.id)].filter(k => KINDS[k]);
+  $('lists').style.setProperty('--n', ids.length === 4 ? 2 : Math.min(3, ids.length || 1));
+  $('lists').classList.toggle('many', ids.length > 3);
+  $('lists').replaceChildren(...ids.map(k => {
+    const b = el('button', { id: k, disabled, textContent: KINDS[k][0], onclick: () => decide(k) });
+    b.style.background = KINDS[k][1];
+    return b;
+  }));
 }
 
 function decide(kind) {
@@ -139,7 +166,7 @@ function undo() {
   save('choices', choices); save('history', history);
   // Make sure the restored talk is visible even if filters changed since.
   const t = data?.talks.find(t => t.id === id);
-  if (t && isGerman(t) && !choices[id]) setGerman(false);
+  if (t && isGerman(t) && !kind(t)) setGerman(false);
   if (t && !filtered().includes(t)) $('day').value = $('track').value = $('rec').value = '';
   drawDeck();
 }
@@ -155,19 +182,20 @@ function drawPlan() {
   const all = filtered();
   $('left').textContent = data ? `${queue().length} left` : '';
   $('chips').replaceChildren(...Object.entries(KINDS).map(([k, [name, color]]) => {
-    const b = el('button', { textContent: `${name} ${all.filter(t => choices[t.id] === k).length}`, onclick: () => {
-      shown.has(k) ? shown.delete(k) : shown.add(k); drawPlan();
+    const b = el('button', { textContent: `${name} ${all.filter(t => kind(t) === k).length}`, onclick: () => {
+      hidden.has(k) ? hidden.delete(k) : hidden.add(k); drawPlan();
     } });
     b.style.setProperty('--c', color);
-    b.setAttribute('aria-pressed', shown.has(k));
+    b.setAttribute('aria-pressed', !hidden.has(k));
     return b;
-  }));
-  const firm = (data?.talks || []).filter(t => ['prio', 'yes'].includes(choices[t.id]));
+  }), el('button', { id: 'edit', textContent: editing ? 'Done' : 'Edit lists', onclick: () => { editing = !editing; drawPlan(); } }));
+  drawEditor();
+  const firm = (data?.talks || []).filter(t => ['prio', 'yes'].includes(kind(t)));
   const out = [];
   let date;
   for (const t of all) {
-    const k = choices[t.id];
-    if (!shown.has(k)) continue;
+    const k = kind(t);
+    if (!k || hidden.has(k)) continue;
     if (t.date !== date) { date = t.date; out.push(el('h2', { textContent: dayName(t) })); }
     const clash = firm.includes(t) ? firm.filter(o => o !== t && o.ts < t.ts + t.mins * 6e4 && t.ts < o.ts + o.mins * 6e4) : [];
     const d = el('details', {},
@@ -187,6 +215,51 @@ function drawPlan() {
   }
   if (!out.length) out.push(el('p', { className: 'meta', textContent: data ? 'Nothing here yet. Sort some talks first.' : 'Load a Fahrplan below.' }));
   $('list').replaceChildren(...out);
+}
+
+/* ---------- editing lists ---------- */
+let editing = false;
+const listSay = m => { $('list-status').textContent = m; };
+function saveLists(message) {
+  useLists();
+  const ok = save('lists', lists);
+  draw();
+  listSay(ok ? message : 'Browser storage is unavailable, so this change will be lost.');
+}
+function removeList(k) {
+  const [name] = KINDS[k], n = Object.values(choices).filter(v => v === k).length;
+  if (n && !confirm(`Remove "${name}"? Its ${n} ${n === 1 ? 'talk goes' : 'talks go'} back to unsorted. Bring the list back any time to get them back.`)) return;
+  lists.removed.push(k);
+  saveLists(`Removed ${name}.`);
+}
+function bringBack(k) {
+  if (Object.keys(KINDS).length >= MAX_LISTS + 2) return listSay(`${MAX_LISTS} lists is the maximum. Remove one first.`);
+  lists.removed = lists.removed.filter(x => x !== k);
+  saveLists(`${KINDS[k]?.[0] || allLists()[k][0]} is back.`);
+}
+function addList(name) {
+  name = name.trim();
+  if (!name) return listSay('Type a name first.');
+  const same = Object.entries(allLists()).find(([, [n]]) => n.toLowerCase() === name.toLowerCase());
+  if (same) return KINDS[same[0]] ? listSay(`${same[1][0]} already exists.`) : bringBack(same[0]);
+  if (Object.keys(KINDS).length >= MAX_LISTS + 2) return listSay(`${MAX_LISTS} lists is the maximum. Remove one first.`);
+  const used = lists.custom.map(l => l.color);
+  const color = COLORS.find(c => !used.includes(c)) || COLORS[used.length % COLORS.length];
+  lists.custom.push({ id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, color });
+  $('new-list').value = '';
+  saveLists(`Added ${name}.`);
+}
+function drawEditor() {
+  $('editor').hidden = !editing;
+  listSay('');
+  $('rows').replaceChildren(...Object.entries(allLists()).map(([k, [name, color]]) => {
+    const on = !!KINDS[k];
+    const row = el('li', { className: on ? '' : 'off' }, el('i'), el('span', { textContent: name }),
+      FIXED.includes(k) ? el('span', { className: 'meta', textContent: 'Swipe, always on' })
+        : el('button', { textContent: on ? 'Remove' : 'Bring back', ariaLabel: `${on ? 'Remove' : 'Bring back'} ${name}`, onclick: () => on ? removeList(k) : bringBack(k) }));
+    row.style.setProperty('--c', color);
+    return row;
+  }));
 }
 
 /* ---------- shell ---------- */
@@ -228,7 +301,8 @@ async function refresh() {
 $('tab-sort').onclick = () => show('sort');
 $('tab-plan').onclick = () => show('plan');
 $('day').onchange = $('track').onchange = $('rec').onchange = draw;
-for (const k in KINDS) $(k).onclick = () => decide(k);
+for (const k of FIXED) $(k).onclick = () => decide(k);
+$('add').onsubmit = e => { e.preventDefault(); addList($('new-list').value); };
 $('undo').onclick = undo;
 $('german').onclick = () => { setGerman(!settings.hideGerman); draw(); };
 $('reload').onclick = refresh;
@@ -242,7 +316,7 @@ $('reset').onclick = () => {
   choices = {}; history = []; save('choices', choices); save('history', history); draw();
 };
 $('backup').onclick = async () => {
-  const file = new File([exportChoices(choices)], `fahrplanning-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+  const file = new File([exportChoices(choices, lists)], `fahrplanning-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
   // Phones: the share sheet works from an installed app, where downloads often don't.
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
@@ -255,22 +329,28 @@ $('restore').onchange = async e => {
   const f = e.target.files[0];
   if (f) try {
     const got = importChoices(await f.text());
-    choices = { ...choices, ...got }; history = [];
-    const ok = save('choices', choices); save('history', history);
+    choices = { ...choices, ...got.choices }; history = [];
+    const mine = lists.custom.map(l => l.id), used = Object.values(got.choices);
+    lists.custom.push(...got.lists.custom.filter(l => !mine.includes(l.id)));
+    // Keep a list removed only if nothing restored needs it.
+    lists.removed = [...new Set([...lists.removed, ...got.lists.removed])].filter(k => !used.includes(k) || got.lists.removed.includes(k));
+    useLists();
+    const ok = save('lists', lists) && save('choices', choices); save('history', history);
     draw();
-    say(ok ? `Restored ${Object.keys(got).length} choices.` : 'Could not save the restored choices.');
+    say(ok ? `Restored ${Object.keys(got.choices).length} choices.` : 'Could not save the restored choices.');
   } catch (err) { say(`Could not restore that file (${err.message}).`); }
   e.target.value = '';
 };
 // Another tab changed something: pick it up instead of overwriting it later.
 addEventListener('storage', e => {
-  if (e.key !== KEYS.choices && e.key !== KEYS.history) return;
+  if (![KEYS.choices, KEYS.history, KEYS.lists].includes(e.key)) return;
+  lists = cleanLists(load('lists', null)); useLists();
   choices = load('choices', {}); history = load('history', []); draw();
 });
 document.addEventListener('keydown', e => {
   if (view !== 'sort' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('select')) return;
   const k = { ArrowLeft: 'no', ArrowRight: 'maybe', y: 'prio', f: 'fun', h: 'yes' }[e.key];
-  if (k) { e.preventDefault(); decide(k); } else if (e.key === 'u') undo();
+  if (KINDS[k]) { e.preventDefault(); decide(k); } else if (e.key === 'u') undo();
 });
 
 setGerman(settings.hideGerman); filters(); show('sort');
