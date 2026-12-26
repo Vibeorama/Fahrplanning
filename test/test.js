@@ -73,5 +73,10 @@ await p.click('#edit');for(let i=0;i<7;i++)await add('Extra list number '+i);ass
 await p.click('#tab-sort');assert.equal(await p.locator('#lists button').count(),9);assert((await p.locator('#deck').boundingBox()).height>250,'card keeps room');
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
 
+// a maybe is greyed out only while it overlaps a higher list (g1 11:00-12:00, g2 11:30-12:30, g3 13:00)
+const plan=async c=>{await p.evaluate(c=>{localStorage.clear();localStorage['fahrplanning.choices']=JSON.stringify(c)},c);await p.reload();await p.waitForSelector('#deck > *');await p.click('#tab-plan');return p.locator('.beaten strong').allTextContents()};
+for(const k of ['yes','prio','fun'])assert.deepEqual(await plan({g1:k,g2:'maybe',g3:'maybe'}),['Talk number 2']);
+assert.deepEqual(await plan({g1:'maybe',g2:'maybe'}),[]);assert.deepEqual(await plan({g1:'no',g2:'maybe'}),[]);assert.deepEqual(await plan({g1:'yes',g2:'prio'}),[]);
+
 assert.deepEqual(errs.filter(e=>!e.includes('ERR_FAILED')),[]); // the API stays blocked on purpose
 console.log('PASS');await b.close();s.close()})().catch(e=>{console.error(e);process.exit(1)});

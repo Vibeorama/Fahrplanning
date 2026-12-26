@@ -190,15 +190,18 @@ function drawPlan() {
     return b;
   }), el('button', { id: 'edit', textContent: editing ? 'Done' : 'Edit lists', onclick: () => { editing = !editing; drawPlan(); } }));
   drawEditor();
-  const firm = (data?.talks || []).filter(t => ['prio', 'yes'].includes(kind(t)));
+  const picked = (...ks) => (data?.talks || []).filter(t => ks.includes(kind(t)));
+  const firm = picked('yes', 'prio'), aboveMaybe = picked('yes', 'prio', 'fun');
   const out = [];
   let date;
   for (const t of all) {
     const k = kind(t);
     if (!k || hidden.has(k)) continue;
     if (t.date !== date) { date = t.date; out.push(el('h2', { textContent: dayName(t) })); }
-    const clash = firm.includes(t) ? firm.filter(o => o !== t && o.ts < t.ts + t.mins * 6e4 && t.ts < o.ts + o.mins * 6e4) : [];
-    const d = el('details', {},
+    const rivals = firm.includes(t) ? firm : k === 'maybe' ? aboveMaybe : [];
+    const clash = rivals.filter(o => o !== t && o.ts < t.ts + t.mins * 6e4 && t.ts < o.ts + o.mins * 6e4);
+    // A maybe that collides with something better is greyed out, not hidden.
+    const d = el('details', { className: k === 'maybe' && clash.length ? 'beaten' : '' },
       el('summary', {}, el('i'), el('b', { textContent: t.start }),
         el('span', {}, el('strong', { textContent: t.title }),
           el('div', { className: 'meta', textContent: `${t.room} · ${t.mins} min · ${KINDS[k][0]}` }), recLabel(t),
