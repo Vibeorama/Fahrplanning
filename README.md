@@ -19,6 +19,8 @@ The schedule loads live from `api.events.ccc.de`.
 
 **Share** on any event shows a QR code and sends a link to just that event. It never includes your choices.
 
+**Add to calendar** on an opened talk in Plan downloads it as an `.ics` file. It's a copy and doesn't follow later changes.
+
 **Edit lists** in Plan adds your own lists (each gets a button) and removes ones you don't use. Removed lists can be brought back with their talks. Maybe and No (the swipes) stay.
 
 ## Offline and your data

@@ -1,4 +1,4 @@
-import { parse, fetchSchedule, group, isTech } from './schedule.js';
+import { parse, fetchSchedule, group, isTech, calendarFile } from './schedule.js';
 import { load, save, readSchedule, writeSchedule, KEYS, exportChoices, importChoices, cleanLists } from './store.js';
 
 const $ = id => document.getElementById(id);
@@ -87,6 +87,13 @@ function listButtons(t, after) {
 
 /* ---------- sharing one event ---------- */
 const shareButton = t => el('button', { className: 'share', textContent: 'Share', onclick: () => openShare(t) });
+const calendarButton = t => el('button', { textContent: 'Add to calendar', onclick: () => download(new File([calendarFile(t)],
+  `${t.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 50) || 'event'}.ics`, { type: 'text/calendar' })) });
+function download(file) {
+  const a = el('a', { href: URL.createObjectURL(file), download: file.name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
 const eventLink = t => new URL('./', location.href).href.split(/[?#]/)[0] + '#event=' + encodeURIComponent(t.id);
 
 function openShare(t) {
@@ -143,7 +150,7 @@ function showEvent(t) {
   const x = closeButton();
   x.className = 'share';
   $('dialog').replaceChildren(x, ...where(t), el('h2', { textContent: t.title }),
-    el('div', { className: 'set' }, ...listButtons(t, () => { draw(); showEvent(t); })),
+    el('div', { className: 'set' }, ...listButtons(t, () => { draw(); showEvent(t); }), calendarButton(t)),
     ...body(t).filter(Boolean));
   openDialog();
 }
@@ -292,7 +299,7 @@ function drawPlan() {
             : el('span', { className: 'tight', textContent: `⚠ Only ${gap(o)} min to get to ${o.room} for ${o.title}` })))),
       ...body(t),
       el('div', { className: 'set' }, ...listButtons(t, drawPlan),
-        el('button', { textContent: 'Sort again', onclick: () => { choose(t.id, null); drawPlan(); } }), shareButton(t)));
+        el('button', { textContent: 'Sort again', onclick: () => { choose(t.id, null); drawPlan(); } }), calendarButton(t), shareButton(t)));
     d.style.setProperty('--c', KINDS[k][1]);
     out.push(d);
   }
@@ -410,9 +417,7 @@ $('backup').onclick = async () => {
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
   }
-  const a = el('a', { href: URL.createObjectURL(file), download: file.name });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  download(file);
 };
 $('restore').onchange = async e => {
   const f = e.target.files[0];

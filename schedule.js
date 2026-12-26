@@ -81,3 +81,28 @@ export function isTech(t) {
   if (SOCIAL.test(`${t.type} ${t.title}`)) return false;
   return TECH_ROOM.test(t.room) || hits(`${t.title} ${t.subtitle}`) > 0 || hits(`${t.abstract} ${t.description}`) >= 4;
 }
+
+// One event as an iCalendar file. Times are in UTC, so any phone shows them correctly.
+export function calendarFile(t, now = Date.now()) {
+  const time = ms => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '');
+  const esc = s => String(s).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  // Lines may be at most 75 bytes; longer ones continue after a line break and a space.
+  const fold = line => {
+    let out = '', size = 0;
+    for (const ch of line) {
+      const n = new TextEncoder().encode(ch).length;
+      if (size + n > 75) { out += '\r\n '; size = 1; }
+      out += ch; size += n;
+    }
+    return out;
+  };
+  return [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fahrplanning//EN', 'BEGIN:VEVENT',
+    `UID:${esc(t.id)}@fahrplanning`, `DTSTAMP:${time(now)}`,
+    `DTSTART:${time(t.ts)}`, `DTEND:${time(t.ts + t.mins * 6e4)}`,
+    `SUMMARY:${esc(t.title)}`, `LOCATION:${esc(t.room)}`,
+    `DESCRIPTION:${esc([t.people, t.abstract, t.url].filter(Boolean).join('\n\n'))}`,
+    ...(t.url ? [`URL:${t.url.replace(/\s/g, '')}`] : []),
+    'END:VEVENT', 'END:VCALENDAR', '',
+  ].map(fold).join('\r\n');
+}
