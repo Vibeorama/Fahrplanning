@@ -8,15 +8,17 @@ padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 button,select,.btn{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
 button:disabled{opacity:.35;cursor:default}
 :focus-visible{outline:3px solid var(--fg);outline-offset:2px}
-header{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 16px;width:100%;max-width:640px;margin:auto;flex:none}
+header{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:10px 16px;width:100%;max-width:640px;margin:auto;flex:none}
 #update{flex:none;margin:10px 16px 0;background:var(--fg);color:var(--bg);font-weight:600}
+nav,#side{grid-column:span 3;min-width:0}
+header select{grid-column:span 2;padding:0 4px 0 8px;font-size:.88rem}
 nav{display:flex}
 nav button{border-radius:8px 0 0 8px;flex:1}
 nav button+button{border-radius:0 8px 8px 0;border-left:0}
 #side{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap}
-#german{padding:0 8px;font-size:.88rem}
+#german{padding:0 6px;font-size:.82rem}
 nav [aria-pressed=true],#german[aria-pressed=true]{background:var(--fg);color:var(--bg);font-weight:600}
-#left{margin-left:auto;font-size:.88rem;color:var(--dim);font-variant-numeric:tabular-nums}
+#left{margin-left:auto;font-size:.82rem;color:var(--dim);font-variant-numeric:tabular-nums}
 select{min-width:0;width:100%;text-overflow:ellipsis}
 main{flex:1;min-height:0;width:100%;max-width:640px;margin:auto;padding:0 16px 12px}
 #sort{display:flex;flex-direction:column;gap:12px}
@@ -28,6 +30,9 @@ main{flex:1;min-height:0;width:100%;max-width:640px;margin:auto;padding:0 16px 1
 .scroll{height:100%;overflow-y:auto;padding:20px;overscroll-behavior:contain;touch-action:pan-y}
 .when{font-weight:600;font-variant-numeric:tabular-nums}
 .meta{color:var(--dim);font-size:.9rem}
+.rec{display:inline-block;margin-top:6px;padding:0 8px;border:1px solid var(--line);border-radius:6px;font-size:.82rem;font-weight:600;color:var(--dim)}
+.rec.no{border-color:var(--maybe);color:var(--maybe)}
+.rec.yes{color:var(--fg)}
 .card h1{font-size:1.55rem;line-height:1.2;margin:14px 0 6px;text-wrap:balance;overflow-wrap:anywhere}
 .sub{margin:0 0 6px;font-size:1.05rem}
 .text{white-space:pre-line;overflow-wrap:anywhere}

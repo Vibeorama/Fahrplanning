@@ -14,6 +14,10 @@ let settings = { hideGerman: true, ...load('settings', {}) };
 let shown = new Set(['prio', 'yes', 'maybe']);
 let view = 'sort';
 
+const REC = { yes: 'Recorded', no: 'Not recorded', unknown: 'Recording unknown' };
+const rec = t => REC[t.rec] ? t.rec : 'unknown'; // schedules saved by older versions lack it
+const recLabel = t => el('span', { className: `rec ${rec(t)}`, textContent: REC[rec(t)] });
+
 function el(tag, props = {}, ...kids) {
   const n = Object.assign(document.createElement(tag), props);
   n.append(...kids.filter(Boolean));
@@ -22,7 +26,8 @@ function el(tag, props = {}, ...kids) {
 // Only the curated main programme has tracks; workshops and assembly events have none.
 const inTrack = (t, v) => !v || (v === 'main' ? !!t.track : v === 'other' ? !t.track : t.track === v.slice(2));
 const filtered = () => (data?.talks || []).filter(t =>
-  (!$('day').value || t.date === $('day').value) && inTrack(t, $('track').value));
+  (!$('day').value || t.date === $('day').value) && inTrack(t, $('track').value) &&
+  (!$('rec').value || rec(t) === $('rec').value));
 // German only (or Swiss German); bilingual and unlabelled events stay.
 const isGerman = t => { const l = t.lang.toLowerCase().split(/[^a-z]+/).filter(Boolean); return l.length > 0 && l.every(x => ['de', 'gsw'].includes(x)); };
 // Applies to sorting only, so German talks already picked stay in the plan.
@@ -54,7 +59,7 @@ function card(t, next) {
   const c = el('article', { className: 'card' + (next ? ' next' : ''), inert: !!next },
     el('div', { className: 'scroll', tabIndex: 0 },
       el('div', { className: 'when', textContent: `${dayName(t)}, ${t.start}` }),
-      el('div', { className: 'meta', textContent: t.room }),
+      el('div', { className: 'meta', textContent: t.room }), recLabel(t),
       el('h1', { textContent: t.title }), ...body(t)),
     el('div', { className: 'stamp maybe', textContent: 'MAYBE' }),
     el('div', { className: 'stamp no', textContent: 'NO' }));
@@ -132,7 +137,7 @@ function undo() {
   // Make sure the restored talk is visible even if filters changed since.
   const t = data?.talks.find(t => t.id === id);
   if (t && isGerman(t) && !choices[id]) setGerman(false);
-  if (t && !filtered().includes(t)) $('day').value = $('track').value = '';
+  if (t && !filtered().includes(t)) $('day').value = $('track').value = $('rec').value = '';
   drawDeck();
 }
 
@@ -165,7 +170,7 @@ function drawPlan() {
     const d = el('details', {},
       el('summary', {}, el('i'), el('b', { textContent: t.start }),
         el('span', {}, el('strong', { textContent: t.title }),
-          el('div', { className: 'meta', textContent: `${t.room} · ${t.mins} min · ${KINDS[k][0]}` }),
+          el('div', { className: 'meta', textContent: `${t.room} · ${t.mins} min · ${KINDS[k][0]}` }), recLabel(t),
           clash.length && el('span', { className: 'clash', textContent: `Overlaps ${clash.map(o => o.title).join(', ')}` }))),
       ...body(t),
       el('div', { className: 'set' }, ...Object.entries(KINDS).map(([n, [name, color]]) => {
@@ -219,7 +224,7 @@ async function refresh() {
 
 $('tab-sort').onclick = () => show('sort');
 $('tab-plan').onclick = () => show('plan');
-$('day').onchange = $('track').onchange = draw;
+$('day').onchange = $('track').onchange = $('rec').onchange = draw;
 for (const k in KINDS) $(k).onclick = () => decide(k);
 $('undo').onclick = undo;
 $('german').onclick = () => { setGerman(!settings.hideGerman); draw(); };

@@ -46,6 +46,11 @@ await p.evaluate(()=>{localStorage.clear()});await p.reload();const left=n=>p.wa
 await left(3);await p.click('#german');await left(5);await p.click('#yes');await p.reload();await left(4);
 await p.click('#german');await left(3);await p.click('#tab-plan');assert.equal(await p.locator('#list details').count(),1);
 await p.click('#tab-sort');await p.click('#undo');await left(5);assert.deepEqual(await ch(),{});
+// recording: event flag, then room default, else unknown
+all.forEach(e=>e.do_not_record={1:false,2:true}[e.id]??null);all[4].room='Nowhere';f2.schedule.conference.rooms=[{name:'One',features:{recording:'recording_not_possible'}}];
+await p.reload();await p.waitForFunction(()=>document.querySelector('.card:not(.next) .rec')?.textContent==='Recorded',null,{timeout:5000});await left(5);
+for(const [v,n] of [['yes',1],['no',3],['unknown',1]]){await p.selectOption('#rec',v);await left(n)}
+await p.selectOption('#rec','no');await p.click('#yes');await p.click('#tab-plan');assert.equal(await p.textContent('#list .rec'),'Not recorded');await p.selectOption('#rec','yes');assert.equal(await p.locator('#list details').count(),0);
 
 assert.deepEqual(errs.filter(e=>!e.includes('ERR_FAILED')),[]); // the API stays blocked on purpose
 console.log('PASS');await b.close();s.close()})().catch(e=>{console.error(e);process.exit(1)});

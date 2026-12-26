@@ -13,10 +13,16 @@ const minutes = d => {
   return p.length === 3 ? p[0] * 1440 + p[1] * 60 + p[2] : p[0] * 60 + p[1];
 };
 
+// The event's own flag wins; many workshops leave it empty, then the room's default counts.
+const ROOM_RECORDING = { record_by_default: 'yes', not_recorded_by_default: 'no', recording_not_possible: 'no' };
+const recording = (e, room) => e.do_not_record === true ? 'no' : e.do_not_record === false ? 'yes'
+  : ROOM_RECORDING[room?.features?.recording] || 'unknown';
+
 export function parse(json) {
   const conf = json?.schedule?.conference;
   if (!Array.isArray(conf?.days)) throw new Error('Not a Fahrplan schedule.json');
   const talks = [];
+  const rooms = new Map((conf.rooms || []).map(r => [r.name, r]));
   conf.days.forEach((day, i) => {
     for (const [room, events] of Object.entries(day.rooms || {})) for (const e of events) {
       const abstract = text(e.abstract), description = text(e.description);
@@ -26,7 +32,7 @@ export function parse(json) {
         ts: Date.parse(e.date), start: e.start || '', mins: minutes(e.duration),
         room: e.room || room, title: text(e.title), subtitle: text(e.subtitle),
         track: (typeof e.track === 'object' ? e.track?.name || e.track?.en : e.track) || '',
-        type: e.type || '', lang: e.language || '',
+        type: e.type || '', lang: e.language || '', rec: recording(e, rooms.get(e.room || room)),
         people: (e.persons || []).map(p => p.public_name || p.name || p.full_public_name).filter(Boolean).join(', '),
         abstract, description: description === abstract ? '' : description,
         url: /^https?:/.test(url) ? url : '',

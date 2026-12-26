@@ -12,6 +12,7 @@ Swipe through the 40C3 Fahrplan.
 
 **Plan** lists your picks by time and flags overlaps between prioritized and yes talks.
 **Hide German** (on by default) skips German-only events while sorting. Bilingual events and your existing picks stay.
+Every event is labelled **Recorded**, **Not recorded** or **Recording unknown** (neither the event nor its room says), and you can filter by it.
 The schedule loads live from `api.events.ccc.de`. 
 ## Offline and your data
 
