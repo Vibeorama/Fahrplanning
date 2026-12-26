@@ -1,32 +1,30 @@
 import { parse, fetchSchedule, group, isTech, calendarFile } from './schedule.js';
-import { load, save, readSchedule, writeSchedule, KEYS, exportChoices, importChoices, cleanLists } from './store.js';
+import { load, save, loadState, readSchedule, writeSchedule, KEYS, exportChoices, importChoices } from './store.js';
 
 const $ = id => document.getElementById(id);
-// Highest priority first. Keys are what's stored in browsers: 'yes' means
-// "Highest pri" and 'prio' means "Yes". Rename labels freely, never the keys.
-const BUILTIN = {
+// A talk has one priority and any number of tags. Highest priority first. Keys are what's
+// stored in browsers: 'yes' means "Highest pri" and 'prio' means "Yes". Rename labels
+// freely, never the keys.
+const PRIORITIES = {
   yes: ['Highest pri', 'var(--hot)'], prio: ['Yes', 'var(--go)'],
-  fun: ['Pure fun', 'var(--fun)'],
   maybe: ['Maybe', 'var(--maybe)'], no: ['No', 'var(--no)'],
 };
-
 const FIXED = ['maybe', 'no']; // the two swipes
 const COLORS = ['#5fd6e0', '#ff8fcf', '#b5d44a', '#d9a066', '#8fb0ff', '#e6e08a'];
-const MAX_LISTS = 9; // more buttons would leave no room for the card
-let lists = cleanLists(load('lists', null)); // { custom: [{ id, name, color }], removed: [id] }
-let KINDS; // lists in use, highest priority first: id -> [name, color]
-const allLists = () => {
-  const { maybe, no, ...top } = BUILTIN;
-  return { ...top, ...Object.fromEntries(lists.custom.map(l => [l.id, [l.name, l.color]])), maybe, no };
-};
-const useLists = () => { KINDS = Object.fromEntries(Object.entries(allLists()).filter(([k]) => FIXED.includes(k) || !lists.removed.includes(k))); };
+const MAX_TAGS = 8;
+let { lists, choices, tags, history } = loadState();
+// lists: { custom: [{ id, name, color }], removed: [id] }, choices: talk id -> priority,
+// tags: talk id -> [tag id], history: [talk id, previous priority]
+let KINDS, TAGS; // priorities and tags in use: id -> [name, color]
+const allTags = () => ({ fun: ['💃 Pure fun', 'var(--fun)'], ...Object.fromEntries(lists.custom.map(l => [l.id, [l.name, l.color]])) });
+const inUse = all => Object.fromEntries(Object.entries(all).filter(([k]) => FIXED.includes(k) || !lists.removed.includes(k)));
+const useLists = () => { KINDS = inUse(PRIORITIES); TAGS = inUse(allTags()); };
 useLists();
 
 let data = await readSchedule();
-let choices = load('choices', {});   // talk id -> list id
-let history = load('history', []);   // [id, previous choice]
 let settings = { hideGerman: true, ...load('settings', {}) };
-let hidden = new Set(['no']); // lists switched off in the plan
+let hidden = new Set(['no']); // priorities switched off in the plan
+let onlyTags = new Set(); // if any, the plan shows only talks with one of these
 let view = 'sort';
 
 const REC = { yes: 'Recorded', no: 'Not recorded', unknown: 'Recording unknown' };
@@ -46,7 +44,7 @@ const filtered = () => (data?.talks || []).filter(t =>
 // German only (or Swiss German); bilingual and unlabelled events stay.
 const isGerman = t => { const l = t.lang.toLowerCase().split(/[^a-z]+/).filter(Boolean); return l.length > 0 && l.every(x => ['de', 'gsw'].includes(x)); };
 // Applies to sorting only, so German talks already picked stay in the plan.
-// A talk whose list was removed counts as unsorted.
+// A talk whose priority was removed counts as unsorted.
 const kind = t => KINDS[choices[t.id]] ? choices[t.id] : null;
 const queue = () => filtered().filter(t => !kind(t) && !(settings.hideGerman && isGerman(t)) && t.ts + t.mins * 6e4 > Date.now());
 const dayName = t => `Day ${t.day}, ${new Date(t.date + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`;
@@ -58,6 +56,14 @@ function choose(id, kind) {
   if (kind) choices[id] = kind; else delete choices[id];
   if (!save('choices', choices)) alert('Browser storage is unavailable. Your choices will be lost when you close this page.');
   save('history', history);
+}
+
+const tagsOf = t => Object.keys(TAGS).filter(k => tags[t.id]?.includes(k));
+function toggleTag(t, k) {
+  const old = tags[t.id] || [];
+  const now = old.includes(k) ? old.filter(x => x !== k) : [...old, k];
+  if (now.length) tags[t.id] = now; else delete tags[t.id];
+  if (!save('tags', tags)) alert('Browser storage is unavailable. Your tags will be lost when you close this page.');
 }
 
 function body(t) {
@@ -75,12 +81,23 @@ const where = t => [
   el('div', { className: 'when', textContent: `${dayName(t)}, ${t.start}` }),
   el('div', { className: 'meta', textContent: t.room }), recLabel(t),
 ];
-// One button per list, with the talk's current one highlighted.
+// One button per priority, with the talk's current one highlighted.
 function listButtons(t, after) {
   return Object.entries(KINDS).map(([n, [name, color]]) => {
     const b = el('button', { textContent: name, onclick: () => { choose(t.id, n); after(); } });
     b.style.setProperty('--c', color);
     b.setAttribute('aria-pressed', n === kind(t));
+    return b;
+  });
+}
+
+// One on/off button per tag.
+function tagButtons(t, after) {
+  return Object.entries(TAGS).map(([k, [name, color]]) => {
+    const b = el('button', { className: 'tag', textContent: name, disabled: !t, onclick: () => { toggleTag(t, k); after(); } });
+    b.style.setProperty('--c', color);
+    b.setAttribute('aria-pressed', !!t && tagsOf(t).includes(k));
+    b.dataset.tag = k;
     return b;
   });
 }
@@ -150,7 +167,8 @@ function showEvent(t) {
   const x = closeButton();
   x.className = 'share';
   $('dialog').replaceChildren(x, ...where(t), el('h2', { textContent: t.title }),
-    el('div', { className: 'set' }, ...listButtons(t, () => { draw(); showEvent(t); }), calendarButton(t)),
+    el('div', { className: 'set' }, ...listButtons(t, () => { draw(); showEvent(t); })),
+    el('div', { className: 'set' }, ...tagButtons(t, () => { draw(); showEvent(t); }), calendarButton(t)),
     ...body(t).filter(Boolean));
   openDialog();
 }
@@ -175,22 +193,24 @@ function drawDeck() {
   else deck.append(el('div', { className: 'empty' },
     el('div', { textContent: !data ? 'No Fahrplan loaded.' : filtered().length ? 'Everything here is sorted.' : 'No talks match these filters.' }),
     el('button', { textContent: data ? 'See your plan' : 'Load a Fahrplan', onclick: () => show('plan') })));
-  drawButtons(!q.length);
+  drawButtons(q[0]);
   $('undo').disabled = !history.length;
   $('left').textContent = data ? `${q.length} left` : '';
 }
 
-function drawButtons(disabled) {
-  $('no').disabled = $('maybe').disabled = disabled;
-  // Fixed positions for the built-in ones, so the buttons people know never move.
-  const ids = ['prio', 'fun', 'yes', ...lists.custom.map(l => l.id)].filter(k => KINDS[k]);
-  $('lists').style.setProperty('--n', ids.length === 4 ? 2 : Math.min(3, ids.length || 1));
-  $('lists').classList.toggle('many', ids.length > 3);
+function drawButtons(t) {
+  $('no').disabled = $('maybe').disabled = !t;
+  const ids = ['prio', 'yes'].filter(k => KINDS[k]);
+  $('lists').style.setProperty('--n', ids.length || 1);
   $('lists').replaceChildren(...ids.map(k => {
-    const b = el('button', { id: k, disabled, textContent: KINDS[k][0], onclick: () => decide(k) });
+    const b = el('button', { id: k, disabled: !t, textContent: KINDS[k][0], onclick: () => decide(k) });
     b.style.background = KINDS[k][1];
     return b;
   }));
+  // Tags don't move on to the next talk, so several can be set before choosing a priority.
+  const x = $('tags').scrollLeft;
+  $('tags').replaceChildren(...tagButtons(t, () => drawButtons(t)));
+  $('tags').scrollLeft = x;
 }
 
 function decide(kind) {
@@ -266,6 +286,7 @@ const CHANGE_MINS = 15; // less than this between rooms gets a warning
 function drawPlan() {
   const all = filtered();
   $('left').textContent = data ? `${queue().length} left` : '';
+  const tagged = t => !onlyTags.size || tagsOf(t).some(k => onlyTags.has(k));
   $('chips').replaceChildren(...Object.entries(KINDS).map(([k, [name, color]]) => {
     const b = el('button', { textContent: `${name} ${all.filter(t => kind(t) === k).length}`, onclick: () => {
       hidden.has(k) ? hidden.delete(k) : hidden.add(k); drawPlan();
@@ -273,41 +294,55 @@ function drawPlan() {
     b.style.setProperty('--c', color);
     b.setAttribute('aria-pressed', !hidden.has(k));
     return b;
-  }), el('button', { id: 'edit', textContent: editing ? 'Done' : 'Edit lists', onclick: () => { editing = !editing; drawPlan(); } }));
+  }), el('button', { id: 'edit', textContent: editing ? 'Done' : 'Edit', onclick: () => { editing = !editing; drawPlan(); } }));
+  const sorted = all.filter(t => kind(t) && !hidden.has(kind(t)));
+  $('tag-chips').replaceChildren(...Object.entries(TAGS).map(([k, [name, color]]) => {
+    const b = el('button', { className: 'tag', textContent: `${name} ${sorted.filter(t => tagsOf(t).includes(k)).length}`, onclick: () => {
+      onlyTags.has(k) ? onlyTags.delete(k) : onlyTags.add(k); drawPlan();
+    } });
+    b.style.setProperty('--c', color);
+    b.setAttribute('aria-pressed', onlyTags.has(k));
+    return b;
+  }));
+  $('tag-chips').hidden = !Object.keys(TAGS).length;
+  const open = [...document.querySelectorAll('#list details[open]')].map(d => d.dataset.id);
   drawEditor();
   const picked = (...ks) => (data?.talks || []).filter(t => ks.includes(kind(t)));
-  const firm = picked('yes', 'prio'), aboveMaybe = picked('yes', 'prio', 'fun');
+  const firm = picked('yes', 'prio');
   const out = [];
   let date;
   for (const t of all) {
     const k = kind(t);
-    if (!k || hidden.has(k)) continue;
+    if (!k || hidden.has(k) || !tagged(t)) continue;
     if (t.date !== date) { date = t.date; out.push(el('h2', { textContent: dayName(t) })); }
-    const rivals = firm.includes(t) ? firm : k === 'maybe' ? aboveMaybe : [];
+    const rivals = k === 'no' ? [] : firm;
     const clash = rivals.filter(o => o !== t && o.ts < t.ts + t.mins * 6e4 && t.ts < o.ts + o.mins * 6e4);
     // Highest pri and Yes talks starting less than 15 minutes after this one ends.
     const gap = o => Math.round((o.ts - t.ts) / 6e4) - t.mins;
     const next = firm.includes(t) ? firm.filter(o => o !== t && gap(o) >= 0 && gap(o) < CHANGE_MINS) : [];
     // A maybe that collides with something better is greyed out, not hidden.
-    const d = el('details', { className: k === 'maybe' && clash.length ? 'beaten' : '' },
+    const d = el('details', { className: k === 'maybe' && clash.length ? 'beaten' : '', open: open.includes(t.id) },
       el('summary', {}, el('i'), el('b', { textContent: t.start }),
         el('span', {}, el('strong', { textContent: t.title }),
           el('div', { className: 'meta', textContent: `${t.room} · ${t.mins} min · ${KINDS[k][0]}` }), recLabel(t),
+          ...tagsOf(t).map(n => { const s = el('span', { className: `rec label ${n === 'fun' ? 'fun' : ''}`, textContent: TAGS[n][0] }); s.style.setProperty('--c', TAGS[n][1]); return s; }),
           clash.length && el('span', { className: 'clash', textContent: `Overlaps ${clash.map(o => o.title).join(', ')}` }),
           ...next.map(o => o.room === t.room
             ? el('span', { className: 'rec stay', textContent: 'Stay in room' })
             : el('span', { className: 'tight', textContent: `⚠ Only ${gap(o)} min to get to ${o.room} for ${o.title}` })))),
       ...body(t),
+      el('div', { className: 'set' }, ...tagButtons(t, drawPlan)),
       el('div', { className: 'set' }, ...listButtons(t, drawPlan),
         el('button', { textContent: 'Sort again', onclick: () => { choose(t.id, null); drawPlan(); } }), calendarButton(t), shareButton(t)));
     d.style.setProperty('--c', KINDS[k][1]);
+    d.dataset.id = t.id;
     out.push(d);
   }
-  if (!out.length) out.push(el('p', { className: 'meta', textContent: data ? 'Nothing here yet. Sort some talks first.' : 'Load a Fahrplan below.' }));
+  if (!out.length) out.push(el('p', { className: 'meta', textContent: data ? onlyTags.size ? 'No talks with this tag in the lists shown.' : 'Nothing here yet. Sort some talks first.' : 'Load a Fahrplan below.' }));
   $('list').replaceChildren(...out);
 }
 
-/* ---------- editing lists ---------- */
+/* ---------- editing priorities and tags ---------- */
 let editing = false;
 const listSay = m => { $('list-status').textContent = m; };
 function saveLists(message) {
@@ -316,23 +351,31 @@ function saveLists(message) {
   draw();
   listSay(ok ? message : 'Browser storage is unavailable, so this change will be lost.');
 }
+const everything = () => ({ ...PRIORITIES, ...allTags() });
+const active = k => !!(KINDS[k] || TAGS[k]);
 function removeList(k) {
-  const [name] = KINDS[k], n = Object.values(choices).filter(v => v === k).length;
-  if (n && !confirm(`Remove "${name}"? Its ${n} ${n === 1 ? 'talk goes' : 'talks go'} back to unsorted. Bring the list back any time to get them back.`)) return;
+  const [name] = everything()[k], isTag = !!TAGS[k];
+  const n = isTag ? Object.values(tags).filter(v => v.includes(k)).length : Object.values(choices).filter(v => v === k).length;
+  const what = `${n} ${n === 1 ? 'talk' : 'talks'}`;
+  if (n && !confirm(isTag ? `Remove "${name}" from ${what}? Bring the tag back any time to get it back on them.`
+    : `Remove "${name}"? ${what} will be unsorted again. Bring it back any time to undo that.`)) return;
   lists.removed.push(k);
+  onlyTags.delete(k);
   saveLists(`Removed ${name}.`);
 }
+const full = () => Object.keys(TAGS).length >= MAX_TAGS && (listSay(`${MAX_TAGS} tags is the maximum. Remove one first.`), true);
 function bringBack(k) {
-  if (Object.keys(KINDS).length >= MAX_LISTS + 2) return listSay(`${MAX_LISTS} lists is the maximum. Remove one first.`);
+  if (!PRIORITIES[k] && full()) return;
   lists.removed = lists.removed.filter(x => x !== k);
-  saveLists(`${KINDS[k]?.[0] || allLists()[k][0]} is back.`);
+  saveLists(`${everything()[k][0]} is back.`);
 }
-function addList(name) {
+function addTag(name) {
   name = name.trim();
   if (!name) return listSay('Type a name first.');
-  const same = Object.entries(allLists()).find(([, [n]]) => n.toLowerCase() === name.toLowerCase());
-  if (same) return KINDS[same[0]] ? listSay(`${same[1][0]} already exists.`) : bringBack(same[0]);
-  if (Object.keys(KINDS).length >= MAX_LISTS + 2) return listSay(`${MAX_LISTS} lists is the maximum. Remove one first.`);
+  const plain = n => n.replace('💃', '').trim().toLowerCase();
+  const same = Object.entries(everything()).find(([, [n]]) => plain(n) === plain(name));
+  if (same) return active(same[0]) ? listSay(`${same[1][0]} already exists.`) : bringBack(same[0]);
+  if (full()) return;
   const used = lists.custom.map(l => l.color);
   const color = COLORS.find(c => !used.includes(c)) || COLORS[used.length % COLORS.length];
   lists.custom.push({ id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, color });
@@ -342,14 +385,16 @@ function addList(name) {
 function drawEditor() {
   $('editor').hidden = !editing;
   listSay('');
-  $('rows').replaceChildren(...Object.entries(allLists()).map(([k, [name, color]]) => {
-    const on = !!KINDS[k];
-    const row = el('li', { className: on ? '' : 'off' }, el('i'), el('span', { textContent: name }),
-      FIXED.includes(k) ? el('span', { className: 'meta', textContent: 'Swipe, always on' })
-        : el('button', { textContent: on ? 'Remove' : 'Bring back', ariaLabel: `${on ? 'Remove' : 'Bring back'} ${name}`, onclick: () => on ? removeList(k) : bringBack(k) }));
-    row.style.setProperty('--c', color);
-    return row;
-  }));
+  for (const [id, all] of [['priority-rows', PRIORITIES], ['tag-rows', allTags()]]) {
+    $(id).replaceChildren(...Object.entries(all).map(([k, [name, color]]) => {
+      const on = active(k);
+      const row = el('li', { className: on ? '' : 'off' }, el('i'), el('span', { textContent: name }),
+        FIXED.includes(k) ? el('span', { className: 'meta', textContent: 'Swipe, always on' })
+          : el('button', { textContent: on ? 'Remove' : 'Bring back', ariaLabel: `${on ? 'Remove' : 'Bring back'} ${name}`, onclick: () => on ? removeList(k) : bringBack(k) }));
+      row.style.setProperty('--c', color);
+      return row;
+    }));
+  }
 }
 
 /* ---------- shell ---------- */
@@ -394,7 +439,7 @@ $('tab-plan').onclick = () => show('plan');
 $('tab-readme').onclick = () => show('readme');
 $('day').onchange = $('track').onchange = $('rec').onchange = draw;
 for (const k of FIXED) $(k).onclick = () => decide(k);
-$('add').onsubmit = e => { e.preventDefault(); addList($('new-list').value); };
+$('add').onsubmit = e => { e.preventDefault(); addTag($('new-list').value); };
 $('undo').onclick = undo;
 $('dialog').onclick = e => { // a tap on the backdrop closes it
   const r = $('dialog').getBoundingClientRect();
@@ -408,11 +453,11 @@ $('file').onchange = async e => {
   e.target.value = '';
 };
 $('reset').onclick = () => {
-  if (!confirm(`Clear all ${Object.keys(choices).length} choices? Save a backup first if you might want them back.`)) return;
-  choices = {}; history = []; save('choices', choices); save('history', history); draw();
+  if (!confirm(`Clear all ${Object.keys(choices).length} choices and all tags on talks? Save a backup first if you might want them back.`)) return;
+  choices = {}; tags = {}; history = []; save('choices', choices); save('tags', tags); save('history', history); draw();
 };
 $('backup').onclick = async () => {
-  const file = new File([exportChoices(choices, lists)], `fahrplanning-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+  const file = new File([exportChoices(choices, tags, lists)], `fahrplanning-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
   // Phones: the share sheet works from an installed app, where downloads often don't.
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
@@ -423,13 +468,13 @@ $('restore').onchange = async e => {
   const f = e.target.files[0];
   if (f) try {
     const got = importChoices(await f.text());
-    choices = { ...choices, ...got.choices }; history = [];
-    const mine = lists.custom.map(l => l.id), used = Object.values(got.choices);
+    choices = { ...choices, ...got.choices }; tags = { ...tags, ...got.tags }; history = [];
+    const mine = lists.custom.map(l => l.id), used = [...Object.values(got.choices), ...Object.values(got.tags).flat()];
     lists.custom.push(...got.lists.custom.filter(l => !mine.includes(l.id)));
     // Keep a list removed only if nothing restored needs it.
     lists.removed = [...new Set([...lists.removed, ...got.lists.removed])].filter(k => !used.includes(k) || got.lists.removed.includes(k));
     useLists();
-    const ok = save('lists', lists) && save('choices', choices); save('history', history);
+    const ok = save('lists', lists) && save('tags', tags) && save('choices', choices); save('history', history);
     draw();
     say(ok ? `Restored ${Object.keys(got.choices).length} choices.` : 'Could not save the restored choices.');
   } catch (err) { say(`Could not restore that file (${err.message}).`); }
@@ -437,14 +482,14 @@ $('restore').onchange = async e => {
 };
 // Another tab changed something: pick it up instead of overwriting it later.
 addEventListener('storage', e => {
-  if (![KEYS.choices, KEYS.history, KEYS.lists].includes(e.key)) return;
-  lists = cleanLists(load('lists', null)); useLists();
-  choices = load('choices', {}); history = load('history', []); draw();
+  if (![KEYS.choices, KEYS.history, KEYS.lists, KEYS.tags].includes(e.key)) return;
+  ({ lists, choices, tags, history } = loadState()); useLists(); draw();
 });
 document.addEventListener('keydown', e => {
   if (view !== 'sort' || $('dialog').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('select')) return;
-  const k = { ArrowLeft: 'no', ArrowRight: 'maybe', y: 'prio', f: 'fun', h: 'yes' }[e.key];
+  const k = { ArrowLeft: 'no', ArrowRight: 'maybe', y: 'prio', h: 'yes' }[e.key];
   if (KINDS[k]) { e.preventDefault(); decide(k); } else if (e.key === 'u') undo();
+  else if (e.key === 'f') document.querySelector('#tags [data-tag=fun]')?.click();
 });
 
 setGerman(settings.hideGerman); filters(); show('sort');

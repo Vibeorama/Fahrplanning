@@ -7,11 +7,11 @@ Swipe through the 40C3 Fahrplan.
 | No | swipe left | ← |
 | Maybe | swipe right | → |
 | Yes | button | y |
-| Pure fun | button | f |
 | Highest pri | button | h |
 | Undo | button | u |
+| Tag Pure fun | button | f |
 
-**Plan** lists your picks by time and flags overlaps between Highest pri and Yes talks. A Maybe that overlaps a Highest pri, Yes or Pure fun talk is greyed out. With less than 15 minutes between two Highest pri or Yes talks, the first one shows a warning, or **Stay in room** if both are in the same room.
+**Plan** lists your picks by time and flags overlaps between Highest pri and Yes talks. A Maybe that overlaps one of those is greyed out. With less than 15 minutes between two Highest pri or Yes talks, the first one shows a warning, or **Stay in room** if both are in the same room.
 **Hide German** (on by default) skips German-only events while sorting. Bilingual events and your existing picks stay.
 Filter by **Main talks**, **Tech & privacy (beta)** (workshops), **Workshops & community**, **Music & shows** or a single track. Tech & privacy is guessed from words in the title and description, so a few may be missing or wrong.
 Every event is labelled **Recorded**, **Not recorded** or **Recording unknown** (neither the event nor its room says), and you can filter by it.
@@ -21,7 +21,7 @@ The schedule loads live from `api.events.ccc.de`.
 
 **Add to calendar** on an opened talk in Plan downloads it as an `.ics` file. It's a copy and doesn't follow later changes.
 
-**Edit lists** in Plan adds your own lists (each gets a button) and removes ones you don't use. Removed lists can be brought back with their talks. Maybe and No (the swipes) stay.
+Each talk has one priority and any number of **tags**. **Edit** in Plan adds your own tags and removes tags or priorities you don't use. Removed ones can be brought back with their talks. Maybe and No (the swipes) stay.
 
 ## Offline and your data
 

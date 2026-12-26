@@ -4,9 +4,10 @@ const ev=(i,d,h,room,dur='01:00')=>({guid:'g'+i,id:i,date:`2026-12-${d}T${h}:00+
 const fx=JSON.stringify({schedule:{version:'t',conference:{title:'Test',days:[{index:1,date:'2026-12-27',rooms:{One:[ev(1,27,'11:00'),ev(3,27,'13:00')],Zero:[ev(2,27,'11:30')]}},{index:2,date:'2026-12-28',rooms:{One:[ev(4,28,'11:00'),ev(5,28,'12:00')]}}]}}});
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
 const s=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p=='/')p='/index.html';if(!up)return q.socket.destroy();try{let b=fs.readFileSync(R+p);if(p=='/app.js')b=b+bump;r.setHeader('content-type',T[path.extname(p)]||'application/json');r.end(b)}catch{r.statusCode=404;r.end()}}).listen(8123);
-(async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:390,height:760},hasTouch:true,isMobile:true});await c.route('https://api.events.ccc.de/**',r=>r.fulfill({body:fx,headers:{'access-control-allow-origin':'*','content-type':'application/json'}}));const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()=='error'&&errs.push(m.text()));p.on('dialog',d=>d.accept());
+(async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:390,height:760},hasTouch:true,isMobile:true});await c.route('https://api.events.ccc.de/**',r=>r.fulfill({body:fx,headers:{'access-control-allow-origin':'*','content-type':'application/json'}}));const p=await c.newPage();p.setDefaultTimeout(8000);const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()=='error'&&errs.push(m.text()));p.on('dialog',d=>d.accept());
 await p.goto('http://localhost:8123/');await p.waitForSelector('.card');await p.waitForTimeout(400);
 
+const tg=()=>p.evaluate(()=>JSON.parse(localStorage['fahrplanning.tags']||'{}'));
 const ch=()=>p.evaluate(()=>JSON.parse(localStorage['fahrplanning.choices']||'{}'));
 const cdp=await c.newCDPSession(p);const drag=async(dx,dy=0)=>{const t=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type=='touchEnd'?[]:[{x,y}]});await t('touchStart',195,350);for(let i=1;i<=8;i++){await t('touchMove',195+dx*i/8,350+dy*i/8);await p.waitForTimeout(16)}await t('touchEnd');await p.waitForTimeout(350)};
 await drag(0,-200);assert.deepEqual(await ch(),{});assert(await p.evaluate(()=>document.querySelector('.card:not(.next) .scroll').scrollTop)>50,'scrolls');
@@ -23,15 +24,15 @@ assert.equal(await p.evaluate(()=>window.pwn),undefined);assert.equal(await p.lo
 await p.waitForFunction(()=>document.querySelector('#offline').textContent.includes('saved'));await p.waitForTimeout(500);
 up=false;await c.unroute('https://api.events.ccc.de/**');await c.route('https://api.events.ccc.de/**',r=>r.abort());await c.setOffline(true);
 await p.reload();await p.waitForSelector('.card');assert.equal(await p.textContent('#left'),'3 left');
-await p.click('#fun');await p.reload();await p.waitForSelector('.card');const kept={g1:'prio',g2:'yes',g3:'fun'};assert.deepEqual(await ch(),kept);
+await p.click('#tags [data-tag=fun]');await p.click('#maybe');await p.reload();await p.waitForSelector('.card');const kept={g1:'prio',g2:'yes',g3:'maybe'};assert.deepEqual(await ch(),kept);
 errs.length=0; // failed requests above are expected
 // new version: offered, applied on reload, choices kept
 up=true;await c.setOffline(false);bump='\nwindow.v2=1;';await p.reload();await p.waitForSelector('#update:not([hidden])');
 await Promise.all([p.waitForNavigation(),p.click('#update')]);await p.waitForFunction(()=>window.v2===1);assert.deepEqual(await ch(),kept);assert.equal(await p.textContent('#left'),'2 left');
 // backup and restore into an empty browser
 await p.click('#tab-plan');const [dl]=await Promise.all([p.waitForEvent('download'),p.evaluate(()=>{navigator.canShare=()=>false;document.querySelector('#backup').click()})]);const saved=fs.readFileSync(await dl.path());
-await p.click('#reset');assert.deepEqual(await ch(),{});
-await p.setInputFiles('#restore',{name:'b.json',mimeType:'application/json',buffer:saved});await p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Restored 3'));assert.deepEqual(await ch(),kept);
+assert.deepEqual(await tg(),{g3:['fun']});await p.click('#reset');assert.deepEqual(await ch(),{});assert.deepEqual(await tg(),{});
+await p.setInputFiles('#restore',{name:'b.json',mimeType:'application/json',buffer:saved});await p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Restored 3'));assert.deepEqual(await ch(),kept);assert.deepEqual(await tg(),{g3:['fun']});
 await p.setInputFiles('#restore',{name:'b.json',mimeType:'application/json',buffer:Buffer.from('{}')});await p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Could not'));assert.deepEqual(await ch(),kept);
 // data from the first release (un-namespaced keys) is picked up
 await p.evaluate(()=>{localStorage.clear();localStorage.choices='{"g1":"yes","gone":"prio"}'});await p.reload();await p.waitForSelector('.card');assert.equal(await p.textContent('#left'),'4 left');
@@ -52,30 +53,45 @@ await p.reload();await p.waitForFunction(()=>document.querySelector('.card:not(.
 for(const [v,n] of [['yes',1],['no',3],['unknown',1]]){await p.selectOption('#rec',v);await left(n)}
 await p.selectOption('#rec','no');await p.click('#yes');await p.click('#tab-plan');assert.equal(await p.textContent('#list .rec'),'Not recorded');await p.selectOption('#rec','yes');assert.equal(await p.locator('#list details').count(),0);
 
-// lists: add, use, remove, bring back, back up
+// tags: add, set several, remove, bring back, back up
 await p.evaluate(()=>{localStorage.clear()});await p.reload();await left(3);await p.click('#german');await left(5);
 await p.click('#tab-plan');await p.click('#edit');
 const add=async n=>{await p.fill('#new-list',n);await p.click('#add button')};const st=()=>p.textContent('#list-status');
-await add('<b>Bring Mum</b>');await add('pure FUN');assert.match(await st(),/already exists/);await add('  ');assert.match(await st(),/Type a name/);
+await add('<b>Bring Mum</b>');await add('pure FUN');assert.match(await st(),/already exists/);await add('highest PRI');assert.match(await st(),/already exists/);await add('  ');assert.match(await st(),/Type a name/);
 const L=()=>p.evaluate(()=>JSON.parse(localStorage['fahrplanning.lists']));const id=(await L()).custom[0].id;assert.equal((await L()).custom.length,1);
-await p.click('#tab-sort');assert.equal(await p.textContent('#'+id),'<b>Bring Mum</b>');await p.click('#'+id);await p.click('#fun');await left(3);
-await p.reload();await left(3);assert.deepEqual(await ch(),{g1:id,g2:'fun'});
-await p.click('#tab-plan');assert.equal(await p.locator('#list details').count(),2);
+await p.click('#tab-sort');const own=`[data-tag="${id}"]`;assert.equal(await p.textContent('#tags '+own),'<b>Bring Mum</b>');
+await p.click('#tags '+own);await p.keyboard.press('f');await left(5);assert.deepEqual(await tg(),{g1:[id,'fun']});assert.equal(await p.locator('#tags [aria-pressed=true]').count(),2); // stays on the card
+await p.click('#yes');await left(4);assert.equal(await p.locator('#tags [aria-pressed=true]').count(),0);
+await p.click('#tags [data-tag=fun]');await p.click('#tags [data-tag=fun]');await p.click('#prio');await left(3);assert.deepEqual(await tg(),{g1:[id,'fun']});
+await p.reload();await left(3);assert.deepEqual(await ch(),{g1:'yes',g2:'prio'});
+await p.click('#tab-plan');const rows=()=>p.locator('#list details').count();assert.equal(await rows(),2);assert.equal(await p.locator('#list .label').count(),2);
+await p.click('#tag-chips >> text=Pure fun 1');assert.equal(await rows(),1);
+await p.click('#list summary');await p.click('#list .set '+'>> text=Bring Mum');assert(await p.isVisible('#list details[open]'),'stays open');await p.click('#list .set '+'>> text=Bring Mum');await p.click('#tag-chips >> text=Pure fun 1');assert.equal(await rows(),2);
 const [dl2]=await Promise.all([p.waitForEvent('download'),p.evaluate(()=>{navigator.canShare=()=>false;document.querySelector('#backup').click()})]);const saved2=fs.readFileSync(await dl2.path());
-await p.click('#edit');for(const n of ['<b>Bring Mum</b>','Pure fun'])await p.getByRole('button',{name:'Remove '+n}).click();
-assert.equal(await p.locator('#list details').count(),0);await p.reload();await left(5);assert.equal(await p.locator('#fun').count(),0);
-assert.deepEqual(await ch(),{g1:id,g2:'fun'});await p.keyboard.press('f');await left(5); // removed list's key does nothing
-await p.click('#tab-plan');await p.click('#edit');await p.getByRole('button',{name:'Bring back <b>Bring Mum</b>'}).click();await add('pure fun');await left(3);
-await p.evaluate(()=>{localStorage.clear()});await p.reload();await p.waitForSelector('.card');await p.click('#tab-plan');
-await p.setInputFiles('#restore',{name:'b.json',mimeType:'application/json',buffer:saved2});await p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Restored 2'));assert.equal(await p.locator('#list details').count(),2);
-await p.setInputFiles('#restore',{name:'b.json',mimeType:'application/json',buffer:saved});await p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Restored 3')); // older backup still works
-await p.click('#edit');for(let i=0;i<7;i++)await add('Extra list number '+i);assert.match(await st(),/maximum/);
-await p.click('#tab-sort');assert.equal(await p.locator('#lists button').count(),9);assert((await p.locator('#deck').boundingBox()).height>250,'card keeps room');
+await p.click('#edit');for(const n of ['<b>Bring Mum</b>','💃 Pure fun','Yes'])await p.getByRole('button',{name:'Remove '+n,exact:true}).click();
+assert.equal(await rows(),1);assert.equal(await p.locator('#list .label').count(),0);await p.reload();await left(4);assert.equal(await p.locator('#tags button,#prio').count(),0);
+assert.deepEqual(await ch(),{g1:'yes',g2:'prio'});assert.equal((await tg()).g1.length,2);await p.keyboard.press('f');await p.keyboard.press('y');await left(4);assert.equal((await tg()).g1.length,2);
+await p.click('#tab-plan');await p.click('#edit');await p.getByRole('button',{name:'Bring back <b>Bring Mum</b>'}).click();await add('pure fun');await p.getByRole('button',{name:'Bring back Yes'}).click();await left(3);assert.equal(await p.locator('#list .label').count(),2);
+const restore=async(b,n)=>{await p.evaluate(()=>{localStorage.clear()});await p.reload();await p.waitForSelector('.card');await p.click('#tab-plan');await p.setInputFiles('#restore',{name:'b.json',mimeType:'application/json',buffer:Buffer.from(b)});await p.waitForFunction(n=>document.querySelector('#status').textContent.startsWith('Restored '+n),n)};
+await restore(saved2,2);assert.equal(await p.locator('#list .label').count(),2);assert.deepEqual(await ch(),{g1:'yes',g2:'prio'});
+await p.click('#edit');for(let i=0;i<8;i++)await add('Extra tag number '+i);assert.match(await st(),/maximum/);
+await p.click('#tab-sort');assert.equal(await p.locator('#tags button').count(),8);assert((await p.locator('#deck').boundingBox()).height>250,'card keeps room');
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
+// upgrade from lists: Pure fun and own lists become Maybe plus a tag; removed ones stay unsorted; nothing is lost
+const oldC={g1:'fun',g2:'cabc1',g3:'yes',g4:'cgone1',g5:'no',gone:'fun'},oldL={custom:[{id:'cabc1',name:'Mum',color:'#5fd6e0'},{id:'cgone1',name:'Old',color:'#ff8fcf'}],removed:['cgone1']};
+const newC={g1:'maybe',g2:'maybe',g3:'yes',g5:'no',gone:'maybe'},newT={g1:['fun'],g2:['cabc1'],g4:['cgone1'],gone:['fun']};
+await p.evaluate(([c,l])=>{localStorage.clear();localStorage['fahrplanning.choices']=JSON.stringify(c);localStorage['fahrplanning.lists']=JSON.stringify(l);localStorage['fahrplanning.history']='[["g3","fun"]]'},[oldC,oldL]);
+for(let i=0;i<2;i++){await p.reload();await p.waitForSelector('.card');assert.deepEqual(await ch(),newC);assert.deepEqual(await tg(),newT)}
+assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage['fahrplanning.choices.before-tags'])),oldC);
+await p.click('#undo');assert.equal((await ch()).g3,'maybe'); // undo into an old list
+await restore(JSON.stringify({app:'fahrplanning',format:2,choices:oldC,lists:oldL}),5);assert.deepEqual(await ch(),newC);assert.deepEqual(await tg(),newT);
+await restore(JSON.stringify({app:'fahrplanning',format:1,choices:{g1:'fun',g2:'yes'}}),2);assert.deepEqual(await ch(),{g1:'maybe',g2:'yes'});assert.deepEqual(await tg(),{g1:['fun']});
 
 // a maybe is greyed out only while it overlaps a higher list (g1 11:00-12:00, g2 11:30-12:30, g3 13:00)
 const plan=async c=>{await p.evaluate(c=>{localStorage.clear();localStorage['fahrplanning.choices']=JSON.stringify(c)},c);await p.reload();await p.waitForSelector('#deck > *');await p.click('#tab-plan');return p.locator('.beaten strong').allTextContents()};
-for(const k of ['yes','prio','fun'])assert.deepEqual(await plan({g1:k,g2:'maybe',g3:'maybe'}),['Talk number 2']);
+for(const k of ['yes','prio'])assert.deepEqual(await plan({g1:k,g2:'maybe',g3:'maybe'}),['Talk number 2']);
+assert.deepEqual(await plan({g1:'yes',g2:'fun',g3:'fun',g4:'maybe'}),['Talk number 2']);assert.deepEqual(await p.locator('.beaten .fun').evaluateAll(n=>n.map(x=>getComputedStyle(x).filter+getComputedStyle(x).opacity)),['none1']); // tag stays in color
+
 assert.deepEqual(await plan({g1:'maybe',g2:'maybe'}),[]);assert.deepEqual(await plan({g1:'no',g2:'maybe'}),[]);assert.deepEqual(await plan({g1:'yes',g2:'prio'}),[]);
 
 // short changes between two highest-pri talks (g4 ends 12:00, g5 follows)
@@ -95,7 +111,7 @@ assert.equal(sent.url,B+'#event=g2');assert.match(sent.text,/Talk number 2\nDay 
 await p.click('dialog >> text=Close');assert.deepEqual(await ch(),{g1:'yes'});
 const c2=await b.newContext({viewport:{width:360,height:700}});await c2.route('https://api.events.ccc.de/**',r=>r.fulfill({json:f2,headers:{'access-control-allow-origin':'*'}}));
 const n=await c2.newPage();await n.goto(sent.url);await n.waitForSelector('dialog[open] h2');assert.equal(await n.textContent('dialog h2'),'Talk number 2');
-await n.click('dialog .set >> text=Pure fun');assert.equal(await n.textContent('dialog [aria-pressed=true]'),'Pure fun');assert.equal(await n.evaluate(()=>localStorage['fahrplanning.choices']),'{"g2":"fun"}');
+await n.click('dialog .set >> text=Pure fun');await n.click('dialog .set >> text=Maybe');assert.deepEqual(await n.locator('dialog [aria-pressed=true]').allTextContents(),['Maybe','💃 Pure fun']);assert.equal(await n.evaluate(()=>localStorage['fahrplanning.choices']+localStorage['fahrplanning.tags']),'{"g2":"maybe"}{"g2":["fun"]}');
 await n.click('dialog >> text=Close');await n.evaluate(()=>{location.hash='#event=g4'});await n.waitForSelector('dialog[open]');assert.equal(await n.textContent('dialog h2'),'Talk number 4');
 await n.goto('about:blank');await n.goto(B+'#event=nope%3Cimg%3E');await n.waitForSelector('dialog[open]');assert.equal(await n.textContent('dialog h2'),'Event not found');
 
