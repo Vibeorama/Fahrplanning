@@ -10,3 +10,4 @@ Static app, no build step. Users have real choices saved in their browsers: ever
 - Choices are keyed by event `guid`. Never drop choices for events missing from a newer schedule.
 - Don't change the hosting URL casually: browser storage is tied to it.
 - Run `node test/test.js` before pushing.
+- Work on `dev`. `claude/sharp-ptolemy-dd201n` is live for users: push there only when the user says to release.
