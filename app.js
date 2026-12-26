@@ -1,14 +1,13 @@
 import { parse, fetchSchedule } from './schedule.js';
+import { load, save, readSchedule, writeSchedule, KEYS, exportChoices, importChoices } from './store.js';
 
 const $ = id => document.getElementById(id);
 const KINDS = {
   prio: ['Prioritized', 'var(--prio)'], yes: ['Yes', 'var(--yes)'],
   maybe: ['Maybe', 'var(--maybe)'], no: ['No', 'var(--no)'],
 };
-const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
-let data = load('schedule', null);
+let data = await readSchedule();
 let choices = load('choices', {});   // talk id -> prio | yes | maybe | no
 let history = load('history', []);   // [id, previous choice]
 let shown = new Set(['prio', 'yes', 'maybe']);
@@ -191,17 +190,17 @@ function filters() {
   fill($('track'), 'Everything', tracks.length ? [['main', 'Main talks'], ['other', 'Workshops & community'], ...tracks.map(t => ['t:' + t, t])] : []);
   if (first && tracks.length) { $('track').value = 'main'; $('track').dataset.ready = 1; }
 }
-function use(d) {
+async function use(d) {
   // Redraw only on real changes, so a background refresh doesn't interrupt a swipe.
   const same = JSON.stringify(d.talks) === JSON.stringify(data?.talks);
   data = d;
-  const stored = save('schedule', d);
+  const stored = await writeSchedule(d);
   if (!same) { filters(); draw(); }
-  say(`${d.title}: ${d.talks.length} events, updated ${new Date().toLocaleTimeString('en-GB', { timeStyle: 'short' })}.${stored ? '' : ' Too big to store offline.'}`);
+  say(`${d.title}: ${d.talks.length} events, updated ${new Date().toLocaleTimeString('en-GB', { timeStyle: 'short' })}.${stored ? '' : ' Could not save it for offline use.'}`);
 }
 async function refresh() {
   say('Loading…');
-  try { use(await fetchSchedule()); }
+  try { await use(await fetchSchedule()); }
   catch (e) {
     say(`Could not load the Fahrplan (${e.message}).${data ? ' Using the saved copy.' : ' Try again, or load a schedule.json file.'}`);
   }
@@ -215,13 +214,39 @@ $('undo').onclick = undo;
 $('reload').onclick = refresh;
 $('file').onchange = async e => {
   const f = e.target.files[0];
-  if (f) try { use(parse(JSON.parse(await f.text()))); } catch (err) { say(`Could not read that file (${err.message}).`); }
+  if (f) try { await use(parse(JSON.parse(await f.text()))); } catch (err) { say(`Could not read that file (${err.message}).`); }
   e.target.value = '';
 };
 $('reset').onclick = () => {
-  if (!confirm('Clear all your choices?')) return;
+  if (!confirm(`Clear all ${Object.keys(choices).length} choices? Save a backup first if you might want them back.`)) return;
   choices = {}; history = []; save('choices', choices); save('history', history); draw();
 };
+$('backup').onclick = async () => {
+  const file = new File([exportChoices(choices)], `fahrplanning-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+  // Phones: the share sheet works from an installed app, where downloads often don't.
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = el('a', { href: URL.createObjectURL(file), download: file.name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$('restore').onchange = async e => {
+  const f = e.target.files[0];
+  if (f) try {
+    const got = importChoices(await f.text());
+    choices = { ...choices, ...got }; history = [];
+    const ok = save('choices', choices); save('history', history);
+    draw();
+    say(ok ? `Restored ${Object.keys(got).length} choices.` : 'Could not save the restored choices.');
+  } catch (err) { say(`Could not restore that file (${err.message}).`); }
+  e.target.value = '';
+};
+// Another tab changed something: pick it up instead of overwriting it later.
+addEventListener('storage', e => {
+  if (e.key !== KEYS.choices && e.key !== KEYS.history) return;
+  choices = load('choices', {}); history = load('history', []); draw();
+});
 document.addEventListener('keydown', e => {
   if (view !== 'sort' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('select')) return;
   const k = { ArrowLeft: 'no', ArrowRight: 'maybe', p: 'prio', y: 'yes' }[e.key];
@@ -230,4 +255,16 @@ document.addEventListener('keydown', e => {
 
 filters(); show('sort');
 refresh();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+navigator.storage?.persist?.().catch(() => {});
+const offline = m => { $('offline').textContent = m; };
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'updated') $('update').hidden = false; });
+  $('update').onclick = () => location.reload();
+  try {
+    await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+    const reg = await navigator.serviceWorker.ready;
+    offline('App is saved for offline use.');
+    reg.active.postMessage('update');
+  } catch { offline('Offline mode could not be set up in this browser.'); }
+} else offline('Offline mode needs HTTPS and a browser with service workers.');

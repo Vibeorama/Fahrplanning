@@ -1,0 +1,43 @@
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
+const R=path.join(__dirname,'..');let bump='';let up=true;
+const ev=(i,d,h,room,dur='01:00')=>({guid:'g'+i,id:i,date:`2026-12-${d}T${h}:00+01:00`,start:h,duration:dur,room,title:'Talk number '+i,subtitle:'sub',track:i%2?'Security':'Science',type:'Talk',language:'en',abstract:'<p>Hello <b>x</b></p><img src=x onerror=window.pwn=1>',description:'Long text. '.repeat(200),persons:[{public_name:'Ada'}],url:'javascript:alert(1)'});
+const fx=JSON.stringify({schedule:{version:'t',conference:{title:'Test',days:[{index:1,date:'2026-12-27',rooms:{One:[ev(1,27,'11:00'),ev(3,27,'13:00')],Zero:[ev(2,27,'11:30')]}},{index:2,date:'2026-12-28',rooms:{One:[ev(4,28,'11:00'),ev(5,28,'12:00')]}}]}}});
+const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
+const s=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p=='/')p='/index.html';if(!up)return q.socket.destroy();try{let b=fs.readFileSync(R+p);if(p=='/app.js')b=b+bump;r.setHeader('content-type',T[path.extname(p)]||'application/json');r.end(b)}catch{r.statusCode=404;r.end()}}).listen(8123);
+(async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:390,height:760},hasTouch:true,isMobile:true});await c.route('https://api.events.ccc.de/**',r=>r.fulfill({body:fx,headers:{'access-control-allow-origin':'*','content-type':'application/json'}}));const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()=='error'&&errs.push(m.text()));p.on('dialog',d=>d.accept());
+await p.goto('http://localhost:8123/');await p.waitForSelector('.card');await p.waitForTimeout(400);
+
+const ch=()=>p.evaluate(()=>JSON.parse(localStorage['fahrplanning.choices']||'{}'));
+const cdp=await c.newCDPSession(p);const drag=async(dx,dy=0)=>{const t=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type=='touchEnd'?[]:[{x,y}]});await t('touchStart',195,350);for(let i=1;i<=8;i++){await t('touchMove',195+dx*i/8,350+dy*i/8);await p.waitForTimeout(16)}await t('touchEnd');await p.waitForTimeout(350)};
+await drag(0,-200);assert.deepEqual(await ch(),{});assert(await p.evaluate(()=>document.querySelector('.card:not(.next) .scroll').scrollTop)>50,'scrolls');
+await drag(-160);assert.deepEqual(await ch(),{g1:'no'});
+await drag(160);assert.deepEqual(await ch(),{g1:'no',g2:'maybe'});
+await p.click('#undo');await p.click('#undo');assert.deepEqual(await ch(),{});
+await p.click('#prio');await p.click('#yes');await p.waitForTimeout(300);assert.deepEqual(await ch(),{g1:'prio',g2:'yes'});
+await p.reload();await p.waitForSelector('.card');assert.equal(await p.textContent('#left'),'3 left');
+await p.selectOption('#day','2026-12-28');assert.equal(await p.textContent('#left'),'2 left');await p.selectOption('#day','');
+await p.click('#tab-plan');assert.equal(await p.locator('.clash').count(),2);assert(!/Maybe0|Yes0/.test(await p.textContent('#list')));
+assert.equal(await p.evaluate(()=>window.pwn),undefined);assert.equal(await p.locator('a[href^=javascript]').count(),0);
+
+// offline: server and API both gone, choices still editable and kept
+await p.waitForFunction(()=>document.querySelector('#offline').textContent.includes('saved'));await p.waitForTimeout(500);
+up=false;await c.unroute('https://api.events.ccc.de/**');await c.route('https://api.events.ccc.de/**',r=>r.abort());await c.setOffline(true);
+await p.reload();await p.waitForSelector('.card');assert.equal(await p.textContent('#left'),'3 left');
+await p.click('#maybe');await p.reload();await p.waitForSelector('.card');const kept={g1:'prio',g2:'yes',g3:'maybe'};assert.deepEqual(await ch(),kept);
+errs.length=0; // failed requests above are expected
+// new version: offered, applied on reload, choices kept
+up=true;await c.setOffline(false);bump='\nwindow.v2=1;';await p.reload();await p.waitForSelector('#update:not([hidden])');
+await Promise.all([p.waitForNavigation(),p.click('#update')]);await p.waitForFunction(()=>window.v2===1);assert.deepEqual(await ch(),kept);assert.equal(await p.textContent('#left'),'2 left');
+// backup and restore into an empty browser
+await p.click('#tab-plan');const [dl]=await Promise.all([p.waitForEvent('download'),p.evaluate(()=>{navigator.canShare=()=>false;document.querySelector('#backup').click()})]);const saved=fs.readFileSync(await dl.path());
+await p.click('#reset');assert.deepEqual(await ch(),{});
+await p.setInputFiles('#restore',{name:'b.json',mimeType:'application/json',buffer:saved});await p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Restored 3'));assert.deepEqual(await ch(),kept);
+await p.setInputFiles('#restore',{name:'b.json',mimeType:'application/json',buffer:Buffer.from('{}')});await p.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Could not'));assert.deepEqual(await ch(),kept);
+// data from the first release (un-namespaced keys) is picked up
+await p.evaluate(()=>{localStorage.clear();localStorage.choices='{"g1":"yes","gone":"prio"}'});await p.reload();await p.waitForSelector('.card');assert.equal(await p.textContent('#left'),'4 left');
+await p.click('#no');assert.deepEqual(await ch(),{g1:'yes',gone:'prio',g2:'no'});
+// unreadable data is set aside, not overwritten
+await p.evaluate(()=>{localStorage['fahrplanning.choices']='{broken'});await p.reload();await p.waitForSelector('.card');await p.click('#no');assert.equal(await p.evaluate(()=>localStorage['fahrplanning.choices.unreadable']),'{broken');
+assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
+assert.deepEqual(errs.filter(e=>!e.includes('ERR_FAILED')),[]); // the API stays blocked on purpose
+console.log('PASS');await b.close();s.close()})().catch(e=>{console.error(e);process.exit(1)});

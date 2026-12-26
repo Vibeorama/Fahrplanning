@@ -39,7 +39,7 @@ export function parse(json) {
 }
 
 export async function fetchSchedule() {
-  const r = await fetch(SOURCE, { cache: 'no-cache' });
+  const r = await fetch(SOURCE, { cache: 'no-cache', signal: AbortSignal.timeout(60000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return parse(await r.json());
 }

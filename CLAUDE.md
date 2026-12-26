@@ -1,0 +1,9 @@
+# Fahrplanning
+
+Static app, no build step. Users have real choices saved in their browsers: every change must keep them.
+
+- All persistence goes through `store.js`. Keep its keys and data shape, or migrate old data there and test the migration.
+- Add every new app file to `SHELL` in `sw.js`, otherwise it is missing offline.
+- Choices are keyed by event `guid`. Never drop choices for events missing from a newer schedule.
+- Don't change the hosting URL casually: browser storage is tied to it.
+- Run `node test/test.js` before pushing.

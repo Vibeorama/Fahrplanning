@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<button id="update" hidden>New version ready. Tap to reload.</button>
 <header>
   <nav>
     <button id="tab-sort" aria-pressed="true">Sort</button>
@@ -37,8 +38,11 @@
   <footer>
     <button id="reload">Refresh Fahrplan</button>
     <label class="btn">Load schedule.json<input id="file" type="file" accept=".json,application/json"></label>
+    <button id="backup">Back up choices</button>
+    <label class="btn">Restore backup<input id="restore" type="file" accept=".json,application/json"></label>
     <button id="reset">Clear all choices</button>
     <p id="status" role="status"></p>
+    <p id="offline"></p>
   </footer>
 </main>
 <script type="module" src="app.js"></script>
