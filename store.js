@@ -1,11 +1,11 @@
 // Everything that survives between visits and app versions.
 //
 // COMPATIBILITY: people have real choices stored under these keys. Never rename a
-// key or change the shape ({ eventGuid: 'prio' | 'yes' | 'maybe' | 'no' }) without
+// key or change the shape ({ eventGuid: 'yes' | 'prio' | 'fun' | 'maybe' | 'no' }) without
 // migrating the old data here and adding a case to test/test.js.
 export const KEYS = { choices: 'fahrplanning.choices', history: 'fahrplanning.history', settings: 'fahrplanning.settings' };
 const LEGACY = { choices: 'choices', history: 'history' }; // first release, un-namespaced
-const VERDICTS = ['prio', 'yes', 'maybe', 'no'];
+const VERDICTS = ['yes', 'prio', 'fun', 'maybe', 'no'];
 
 export function load(name, fallback) {
   let raw = null;

@@ -23,7 +23,7 @@ assert.equal(await p.evaluate(()=>window.pwn),undefined);assert.equal(await p.lo
 await p.waitForFunction(()=>document.querySelector('#offline').textContent.includes('saved'));await p.waitForTimeout(500);
 up=false;await c.unroute('https://api.events.ccc.de/**');await c.route('https://api.events.ccc.de/**',r=>r.abort());await c.setOffline(true);
 await p.reload();await p.waitForSelector('.card');assert.equal(await p.textContent('#left'),'3 left');
-await p.click('#maybe');await p.reload();await p.waitForSelector('.card');const kept={g1:'prio',g2:'yes',g3:'maybe'};assert.deepEqual(await ch(),kept);
+await p.click('#fun');await p.reload();await p.waitForSelector('.card');const kept={g1:'prio',g2:'yes',g3:'fun'};assert.deepEqual(await ch(),kept);
 errs.length=0; // failed requests above are expected
 // new version: offered, applied on reload, choices kept
 up=true;await c.setOffline(false);bump='\nwindow.v2=1;';await p.reload();await p.waitForSelector('#update:not([hidden])');

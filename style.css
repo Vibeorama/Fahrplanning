@@ -1,5 +1,5 @@
 :root{color-scheme:dark;--bg:#101312;--card:#1b201e;--line:#343c38;--fg:#eef2ef;--dim:#9eaaa3;
---prio:#ff5a36;--yes:#3ddc84;--maybe:#f5c842;--no:#8b9690}
+--prio:#ff5a36;--yes:#3ddc84;--fun:#b7a1ff;--maybe:#f5c842;--no:#8b9690}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -42,8 +42,8 @@ a{color:inherit}
 .stamp.no{right:18px;background:var(--no)}
 #actions{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;flex:none}
 #actions button{grid-column:span 2;padding:0 6px}
-#actions .prio,#actions .yes{grid-column:span 3;min-height:58px;font-weight:700;color:var(--bg);border:0}
-.prio{background:var(--prio)}#actions .yes{background:var(--yes)}
+#actions .prio,#actions .fun,#actions .yes{line-height:1.2;min-height:58px;font-weight:700;color:var(--bg);border:0}
+.prio{background:var(--prio)}#actions .yes{background:var(--yes)}#actions .fun{background:var(--fun)}
 #actions .no{border-color:var(--no)}#actions .maybe{border-color:var(--maybe)}
 .empty{height:100%;display:grid;place-content:center;text-align:center;gap:12px;color:var(--dim)}
 #plan{overflow-y:auto}

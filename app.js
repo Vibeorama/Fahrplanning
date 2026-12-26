@@ -5,14 +5,15 @@ const $ = id => document.getElementById(id);
 // Highest priority first.
 const KINDS = {
   yes: ['Absolutely yes', 'var(--yes)'], prio: ['Prioritized', 'var(--prio)'],
+  fun: ['Just for fun', 'var(--fun)'],
   maybe: ['Maybe', 'var(--maybe)'], no: ['No', 'var(--no)'],
 };
 
 let data = await readSchedule();
-let choices = load('choices', {});   // talk id -> prio | yes | maybe | no
+let choices = load('choices', {});   // talk id -> key of KINDS
 let history = load('history', []);   // [id, previous choice]
 let settings = { hideGerman: true, ...load('settings', {}) };
-let shown = new Set(['prio', 'yes', 'maybe']);
+let shown = new Set(['yes', 'prio', 'fun', 'maybe']);
 let view = 'sort';
 
 const REC = { yes: 'Recorded', no: 'Not recorded', unknown: 'Recording unknown' };
@@ -267,7 +268,7 @@ addEventListener('storage', e => {
 });
 document.addEventListener('keydown', e => {
   if (view !== 'sort' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('select')) return;
-  const k = { ArrowLeft: 'no', ArrowRight: 'maybe', p: 'prio', y: 'yes' }[e.key];
+  const k = { ArrowLeft: 'no', ArrowRight: 'maybe', p: 'prio', f: 'fun', y: 'yes' }[e.key];
   if (k) { e.preventDefault(); decide(k); } else if (e.key === 'u') undo();
 });
 
