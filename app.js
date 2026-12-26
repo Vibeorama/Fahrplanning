@@ -38,7 +38,7 @@ function el(tag, props = {}, ...kids) {
   n.append(...kids.filter(Boolean));
   return n;
 }
-const GROUPS = { main: 'Main talks', tech: 'Tech & privacy', workshop: 'Workshops & community', music: 'Music & shows' };
+const GROUPS = { main: 'Main talks', tech: 'Tech & privacy (beta)', workshop: 'Workshops & community', music: 'Music & shows' };
 const inTrack = (t, v) => !v || (v === 'tech' ? group(t) === 'workshop' && isTech(t) : GROUPS[v] ? group(t) === v : t.track === v.slice(2));
 const filtered = () => (data?.talks || []).filter(t =>
   (!$('day').value || t.date === $('day').value) && inTrack(t, $('track').value) &&
