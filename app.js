@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 // Highest priority first.
 const KINDS = {
   yes: ['Absolutely yes', 'var(--yes)'], prio: ['Prioritized', 'var(--prio)'],
-  fun: ['Just for fun', 'var(--fun)'],
+  fun: ['Pure fun', 'var(--fun)'],
   maybe: ['Maybe', 'var(--maybe)'], no: ['No', 'var(--no)'],
 };
 

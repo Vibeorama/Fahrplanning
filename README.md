@@ -7,7 +7,7 @@ Swipe through the 40C3 Fahrplan.
 | No | swipe left | ← |
 | Maybe | swipe right | → |
 | Prioritize this | button | p |
-| Just for fun | button | f |
+| Pure fun | button | f |
 | Absolutely yes (highest) | button | y |
 | Undo | button | u |
 
