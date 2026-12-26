@@ -143,7 +143,9 @@ const {calendarFile}=await import('../schedule.js');const ics=calendarFile({id:'
 assert.match(ics,/DTSTART:20261227T233000Z\r\nDTEND:20261228T010000Z\r\nSUMMARY:A\\, B\\; C\\\\D\r\nLOCATION:Zero\r\n/);assert(ics.split('\r\n').every(l=>Buffer.byteLength(l)<=75));
 assert(ics.replace(/\r\n /g,'').includes('DESCRIPTION:Ada\\n\\nZeile 1\\nZeile 2 '+'äöü🎉'.repeat(40)+'\\n\\nhttps://x.test/a\r\n'));
 await plan({g1:'yes'});await p.click('#list summary');const [cal]=await Promise.all([p.waitForEvent('download'),p.click('#list >> text=Add to calendar')]);
-assert.equal(cal.suggestedFilename(),'Talk-number-1.ics');assert.match(fs.readFileSync(await cal.path(),'utf8'),/DTSTART:20261227T100000Z\r\nDTEND:20261227T110000Z/);
+assert.equal(cal.suggestedFilename(),'Talk-number-1.ics');
+await p.click('#tab-sort');const [cal2]=await Promise.all([p.waitForEvent('download'),p.click('.card:not(.next) >> text=Calendar')]);assert.equal(cal2.suggestedFilename(),(await p.textContent('.card:not(.next) h1')).replace(/ /g,'-')+'.ics');assert.deepEqual(await ch(),{g1:'yes'}); // from the card, without sorting it
+assert.match(fs.readFileSync(await cal.path(),'utf8'),/DTSTART:20261227T100000Z\r\nDTEND:20261227T110000Z/);
 
 assert.deepEqual(errs.filter(e=>!e.includes('ERR_FAILED')),[]); // the API stays blocked on purpose
 console.log('PASS');await b.close();s.close()})().catch(e=>{console.error(e);process.exit(1)});

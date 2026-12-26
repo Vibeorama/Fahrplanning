@@ -104,7 +104,7 @@ function tagButtons(t, after) {
 
 /* ---------- sharing one event ---------- */
 const shareButton = t => el('button', { className: 'share', textContent: 'Share', onclick: () => openShare(t) });
-const calendarButton = t => el('button', { textContent: 'Add to calendar', onclick: () => download(new File([calendarFile(t)],
+const calendarButton = (t, short) => el('button', { textContent: short ? 'Calendar' : 'Add to calendar', ariaLabel: 'Add to calendar', onclick: () => download(new File([calendarFile(t)],
   `${t.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 50) || 'event'}.ics`, { type: 'text/calendar' })) });
 function download(file) {
   const a = el('a', { href: URL.createObjectURL(file), download: file.name });
@@ -177,7 +177,7 @@ function showEvent(t) {
 function card(t, next) {
   const c = el('article', { className: 'card' + (next ? ' next' : ''), inert: !!next },
     el('div', { className: 'scroll', tabIndex: 0 },
-      shareButton(t), ...where(t),
+      el('div', { className: 'corner' }, shareButton(t), calendarButton(t, true)), ...where(t),
       el('h1', { textContent: t.title }), ...body(t)),
     el('div', { className: 'stamp maybe', textContent: 'MAYBE' }),
     el('div', { className: 'stamp no', textContent: 'NO' }));
