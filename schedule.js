@@ -52,3 +52,32 @@ export async function fetchSchedule() {
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return parse(await r.json());
 }
+
+// The Fahrplan has no topics for events outside the main halls, so these are guessed from
+// words in the text. The tech filter only says what IS technical or about privacy. It never lists or judges
+// what isn't: everything stays visible under "Workshops & community" and "Everything".
+const MUSIC = /\bdj\b|live performance|concert|konzert/i;
+const SOCIAL = /meet-?\s?up|treffen|meet (the|&|and)|social event|brunch|podcast|hörer|tour\b|quiz|bingo|jeopardy|game night|skat|birthday|show & tell|assemblies/i;
+const TECH_ROOM = /hardware hacking|quantum computing/i;
+const TECH = new RegExp([
+  // electronics and radio
+  'solder', 'löt(e|en|work)', '\\bpcb', '\\bsmd\\b', 'arduino', '\\besp32', 'fpga', 'microcontroller', 'mikrocontroller', 'firmware', 'hardware', 'electronics', 'elektronik',
+  'blinky', '\\bleds?\\b', 'oscilloscope', '\\bsdr\\b', '\\blora\\b', 'mesh(core|tastic)', 'reticulum', 'antenn', '\\bnfc\\b', '\\brfid\\b', 'satellite', 'semiconductor', 'embedded', '\\busb\\b', '\\bemf\\b', '\\bdsp\\b', 'chipflash', 'home ?automa', 'home assistant', '\\baes67', 'eurobalise', 'modular hacking',
+  // software and systems
+  'linux', '\\brust\\b', 'python', 'pygame', '\\bcompiler', 'programming', 'programmier', 'coding\\b', 'emacs', '\\bgit\\b', '\\bapi\\b', 'graphql', 'debug', 'self-?host', 'server\\b', 'kubernetes', 'docker', 'nextcloud', 'gnu boot', 'open.?wrt', 'freifunk', '\\bsoftware\\b', '\\bdeployment\\b', 'wikidata', 'netex\\b', 'minecraft (commands|create)', 'luanti', 'peer-to-peer', 'p2p', 'distributed systems', 'decentrali[sz]ed (video|web|systems?|networks?)', 'fediverse', 'activitypub', 'xmpp', 'delta ?chat', 'off-the-grid', 'local ai', 'llms?\\b', 'machine learning', 'ai agents?', 'agent isolation', 'quantum comput', '\\biroh\\b', 'web ?server', 'des web\\b', 'internet work', 'edge-ai', '\\bagentic', '\\bcoden\\b', 'hackathon', 'programs\\b', 'large scale integration', 'wikifunctions', 'transport (data|routing)', 'routing\\b', 'xr web', 'open source', 'automatisierung',
+  // security and networks
+  'malware', 'exploit', 'pwn', 'hypervisor', 'crypto', 'krypto', 'cipher', 'encrypt', 'verschlüssel', 'zero-knowledge', 'post-quantum', 'multisig', '\\btls\\b', '\\bdns\\b', '\\btor\\b', 'password manager', '\\b2fa\\b', 'reverse engineer', 'stalkerware', 'threat model', 'metadata', 'vulnerab', 'sicherheitslücke', 'countersurveillance', 'namecoin', 'cashu', 'bitcoin', 'netzwerktechnik', '(mesh|community|reticulum) networks?\\b', 'cyber ?(security|sicherheit|angriff|attack)', 'it-sicherheit', 'hacking (an?|llm)',
+  // privacy and surveillance
+  'privacy', 'datenschutz', 'surveillance', 'überwachung', 'vorratsdaten', 'chat ?(control|kontrolle)', 'anonym(ity|ität|ous)', 'anti-stalking', '\\btrack(ing|ers?)\\b', 'patientenakte', 'palantir', 'doxx', 'data protection', 'informationsfreiheit',
+].join('|'), 'gi');
+const hits = s => new Set((s.match(TECH) || []).map(x => x.toLowerCase())).size;
+
+export function group(t) {
+  if (t.main ?? !!t.track) return 'main'; // schedules saved by older versions lack .main
+  if (t.track || MUSIC.test(t.type) || t.room === 'NapLab') return 'music';
+  return 'workshop';
+}
+export function isTech(t) {
+  if (SOCIAL.test(`${t.type} ${t.title}`)) return false;
+  return TECH_ROOM.test(t.room) || hits(`${t.title} ${t.subtitle}`) > 0 || hits(`${t.abstract} ${t.description}`) >= 4;
+}

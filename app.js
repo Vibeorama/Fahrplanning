@@ -1,4 +1,4 @@
-import { parse, fetchSchedule } from './schedule.js';
+import { parse, fetchSchedule, group, isTech } from './schedule.js';
 import { load, save, readSchedule, writeSchedule, KEYS, exportChoices, importChoices, cleanLists } from './store.js';
 
 const $ = id => document.getElementById(id);
@@ -38,8 +38,8 @@ function el(tag, props = {}, ...kids) {
   n.append(...kids.filter(Boolean));
   return n;
 }
-const isMain = t => t.main ?? !!t.track; // schedules saved by older versions lack it
-const inTrack = (t, v) => !v || (v === 'main' ? isMain(t) : v === 'other' ? !isMain(t) : t.track === v.slice(2));
+const GROUPS = { main: 'Main talks', tech: 'Tech & privacy', workshop: 'Workshops & community', music: 'Music & shows' };
+const inTrack = (t, v) => !v || (v === 'tech' ? group(t) === 'workshop' && isTech(t) : GROUPS[v] ? group(t) === v : t.track === v.slice(2));
 const filtered = () => (data?.talks || []).filter(t =>
   (!$('day').value || t.date === $('day').value) && inTrack(t, $('track').value) &&
   (!$('rec').value || rec(t) === $('rec').value));
@@ -362,7 +362,7 @@ function filters() {
   fill($('day'), 'All days', [...new Map(ts.map(t => [t.date, dayName(t)]))]);
   const tracks = [...new Set(ts.map(t => t.track).filter(Boolean))].sort();
   const first = !$('track').dataset.ready;
-  fill($('track'), 'Everything', tracks.length ? [['main', 'Main talks'], ['other', 'Workshops, music & more'], ...tracks.map(t => ['t:' + t, t])] : []);
+  fill($('track'), 'Everything', tracks.length ? [...Object.entries(GROUPS), ...tracks.map(t => ['t:' + t, t])] : []);
   if (first && tracks.length) { $('track').value = 'main'; $('track').dataset.ready = 1; }
 }
 async function use(d) {

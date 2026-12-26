@@ -102,7 +102,15 @@ await n.goto('about:blank');await n.goto(B+'#event=nope%3Cimg%3E');await n.waitF
 // main talks: a track is not enough (DJ sets have one), it must be in a lecture hall
 await plan({});await p.click('#tab-sort');await p.click('#german');await left(5);
 f2.schedule.conference.rooms=[{name:'One',type:'lecturehall'},{name:'Zero',type:'stage'}];all[2].track='DJ-Set';
-await p.reload();await left(3+(all[4].room==='One'));await p.selectOption('#track','other');await left(2-(all[4].room==='One'));await p.selectOption('#track','t:DJ-Set');await left(1);
+await p.reload();await left(3+(all[4].room==='One'));await p.selectOption('#track','workshop');await left(0);await p.selectOption('#track','music');await left(2-(all[4].room==='One'));await p.selectOption('#track','t:DJ-Set');await left(1);
+
+// tech and privacy: recognised by words, not by excluding topics; meetups and music stay out
+const {group,isTech}=await import('../schedule.js');const w=(title,o={})=>({title,subtitle:'',type:'other',track:'',room:'SoS Prag',abstract:'',description:'',main:false,...o});
+for(const y of ['Basics of TLS','Hacking LLMs for Feminism','Löte dein 40C3 PCB','Surface Mount Electronics Assembly','Linux für Anfänger:innen','Datenschutz-Sprechstunde','Doxxing myself with my own metadata'])assert(isTech(w(y)),y);
+assert(isTech(w('Knitters',{room:'Hardware Hacking Area -- Otter'})));
+for(const y of ['OpenWrt Meetup','Awareness network meeting','Häkeln für Anfänger','Art with Nyx the Cyberwitch','#TeamDatenschutz-Meetup','Vegan Chaos: Welcome Meet & Greet'])assert(!isTech(w(y)),y);
+assert.equal(group(w('x',{track:'DJ-Set'})),'music');assert.equal(group(w('x',{type:'live performance'})),'music');assert.equal(group(w('x')),'workshop');assert.equal(group(w('x',{track:'Science',main:true})),'main');
+assert.equal(group(w('x',{track:'Science',main:undefined})),'main'); // schedule saved before "main" existed
 
 assert.deepEqual(errs.filter(e=>!e.includes('ERR_FAILED')),[]); // the API stays blocked on purpose
 console.log('PASS');await b.close();s.close()})().catch(e=>{console.error(e);process.exit(1)});
