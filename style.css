@@ -32,7 +32,7 @@ main{flex:1;min-height:0;width:100%;max-width:640px;margin:auto;padding:0 16px 1
 .meta{color:var(--dim);font-size:.9rem}
 .rec{display:inline-block;margin-top:6px;padding:0 8px;border:1px solid var(--line);border-radius:6px;font-size:.82rem;font-weight:600;color:var(--dim)}
 .rec.no{border-color:var(--maybe);color:var(--maybe)}
-.rec.yes{color:var(--fg)}
+.rec.yes{border-color:#6cc4ff;color:#6cc4ff}
 .card h1{font-size:1.55rem;line-height:1.2;margin:14px 0 6px;text-wrap:balance;overflow-wrap:anywhere}
 .sub{margin:0 0 6px;font-size:1.05rem}
 .text{white-space:pre-line;overflow-wrap:anywhere}
