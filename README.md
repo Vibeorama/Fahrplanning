@@ -27,6 +27,11 @@ Unofficial, not made by the CCC.
 - Choices are stored only in your browser, tied to this URL. New versions keep them. Back up and restore in Plan.
 - Works offline after the first visit. Add it to your home screen, because iOS may delete data of sites opened only in the browser.
 
+## Privacy
+
+- No account, cookies or tracking. Choices and tags are never uploaded.
+- The servers see your IP address, as with any website: GitHub Pages, which hosts the app and [logs visitor IPs for security](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection), and `api.events.ccc.de`, which serves the schedule. The app's makers don't get to see them.
+
 ## Development
 
 No build step. Run `python3 -m http.server` and open http://localhost:8000. Test with `node test/test.js` (needs Playwright).
