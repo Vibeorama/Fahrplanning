@@ -61,6 +61,7 @@ a{color:inherit}
 #plan,#readme{overflow-y:auto}
 #readme h2{font-size:1.1rem;margin:20px 0 4px}
 #readme p{margin:0 0 8px}
+#readme .slop{padding:10px 14px;border:1px solid var(--maybe);border-radius:8px}
 #chips{display:flex;flex-wrap:wrap;gap:8px}
 #chips button{border-radius:22px;padding:0 12px}
 #chips [aria-pressed=true]{background:var(--c);color:var(--bg);border-color:var(--c);font-weight:600}
