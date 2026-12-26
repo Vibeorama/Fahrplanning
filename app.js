@@ -2,8 +2,9 @@ import { parse, fetchSchedule } from './schedule.js';
 import { load, save, readSchedule, writeSchedule, KEYS, exportChoices, importChoices } from './store.js';
 
 const $ = id => document.getElementById(id);
+// Highest priority first.
 const KINDS = {
-  prio: ['Prioritized', 'var(--prio)'], yes: ['Yes', 'var(--yes)'],
+  yes: ['Absolutely yes', 'var(--yes)'], prio: ['Prioritized', 'var(--prio)'],
   maybe: ['Maybe', 'var(--maybe)'], no: ['No', 'var(--no)'],
 };
 

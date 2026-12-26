@@ -6,8 +6,8 @@ Swipe through the 40C3 Fahrplan.
 |---|---|---|
 | No | swipe left | ← |
 | Maybe | swipe right | → |
-| PRIORITIZE THIS | button | p |
-| Absolutely yes | button | y |
+| Prioritize this | button | p |
+| Absolutely yes (highest) | button | y |
 | Undo | button | u |
 
 **Plan** lists your picks by time and flags overlaps between prioritized and yes talks.
