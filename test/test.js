@@ -68,10 +68,10 @@ await p.click('#tab-plan');const rows=()=>p.locator('#list details').count();ass
 await p.click('#tag-chips >> text=Pure fun 1');assert.equal(await rows(),1);
 await p.click('#list summary');await p.click('#list .set '+'>> text=Bring Mum');assert(await p.isVisible('#list details[open]'),'stays open');await p.click('#list .set '+'>> text=Bring Mum');await p.click('#tag-chips >> text=Pure fun 1');assert.equal(await rows(),2);
 const [dl2]=await Promise.all([p.waitForEvent('download'),p.evaluate(()=>{navigator.canShare=()=>false;document.querySelector('#backup').click()})]);const saved2=fs.readFileSync(await dl2.path());
-await p.click('#tag-chips .cog');for(const n of ['<b>Bring Mum</b>','💃 Pure fun','Watch later','Yes'])await p.getByRole('button',{name:'Remove '+n,exact:true}).click();
-assert.equal(await rows(),1);assert.equal(await p.locator('#list .label').count(),0);await p.reload();await left(4);assert.equal(await p.locator('#tags button,#prio').count(),0);
-assert.deepEqual(await ch(),{g1:'yes',g2:'prio'});assert.equal((await tg()).g1.length,2);await p.keyboard.press('f');await p.keyboard.press('y');await left(4);assert.equal((await tg()).g1.length,2);
-await p.click('#tab-plan');await p.click('#tag-chips .cog');await p.getByRole('button',{name:'Bring back <b>Bring Mum</b>'}).click();await add('pure fun');await p.getByRole('button',{name:'Bring back Yes'}).click();await left(3);assert.equal(await p.locator('#list .label').count(),2);
+await p.click('#tag-chips .cog');for(const n of ['<b>Bring Mum</b>','💃 Pure fun','Watch later'])await p.getByRole('button',{name:'Remove '+n,exact:true}).click();
+assert.equal(await rows(),2);assert.equal(await p.locator('#list .label').count(),0);await p.reload();await left(3);assert.equal(await p.locator('#tags button').count(),0);
+assert.deepEqual(await ch(),{g1:'yes',g2:'prio'});assert.equal((await tg()).g1.length,2);await p.keyboard.press('f');await left(3);assert.equal((await tg()).g1.length,2);
+await p.click('#tab-plan');await p.click('#tag-chips .cog');await p.getByRole('button',{name:'Bring back <b>Bring Mum</b>'}).click();await add('pure fun');await left(3);assert.equal(await p.locator('#list .label').count(),2);
 const restore=async(b,n)=>{await p.evaluate(()=>{localStorage.clear()});await p.reload();await p.waitForSelector('.card');await p.click('#tab-plan');await p.setInputFiles('#restore',{name:'b.json',mimeType:'application/json',buffer:Buffer.from(b)});await p.waitForFunction(n=>document.querySelector('#status').textContent.startsWith('Restored '+n),n)};
 await restore(saved2,2);assert.equal(await p.locator('#list .label').count(),2);assert.deepEqual(await ch(),{g1:'yes',g2:'prio'});
 await p.click('#tag-chips .cog');for(let i=0;i<8;i++)await add('Extra tag number '+i);assert.match(await st(),/maximum/);
@@ -83,6 +83,9 @@ for(const rm of [[],['cwl1']]){await p.evaluate(([l,t])=>{localStorage.clear();l
 await p.reload();await p.waitForSelector('.card');assert.deepEqual(await tg(),wn);assert.deepEqual(await L(),{custom:[wl().custom[1]],removed:rm.length?['later']:[]});assert.equal(await p.locator('#tags [data-tag=later]').count(),rm.length?0:1)}
 await restore(JSON.stringify({app:'fahrplanning',format:3,choices:{g1:'yes'},tags:wt,lists:wl()}),1);assert.deepEqual(await tg(),wn);
 await p.click('#tab-sort');await p.click('#tagbar .cog');assert(await p.isVisible('#editor'));const before=await ch();await p.keyboard.press('h');assert.deepEqual(await ch(),before);await p.click('#close-editor');
+// a priority removed in an older version is back, with its talks
+await p.evaluate(()=>{localStorage.clear();localStorage['fahrplanning.choices']='{"g1":"prio","g3":"yes"}';localStorage['fahrplanning.lists']='{"custom":[],"removed":["prio","yes"]}'});
+await p.reload();await p.waitForSelector('.card');assert.equal(await p.locator('#lists button').count(),2);await p.click('#tab-plan');assert.equal(await rows(),2);
 // upgrade from lists: Pure fun and own lists become Maybe plus a tag; removed ones stay unsorted; nothing is lost
 const oldC={g1:'fun',g2:'cabc1',g3:'yes',g4:'cgone1',g5:'no',gone:'fun'},oldL={custom:[{id:'cabc1',name:'Mum',color:'#5fd6e0'},{id:'cgone1',name:'Old',color:'#ff8fcf'}],removed:['cgone1']};
 const newC={g1:'maybe',g2:'maybe',g3:'yes',g5:'no',gone:'maybe'},newT={g1:['fun'],g2:['cabc1'],g4:['cgone1'],gone:['fun']};

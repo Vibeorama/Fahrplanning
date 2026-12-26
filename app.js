@@ -9,16 +9,14 @@ const PRIORITIES = {
   yes: ['Highest pri', 'var(--hot)'], prio: ['Yes', 'var(--go)'],
   maybe: ['Maybe', 'var(--maybe)'], no: ['No', 'var(--no)'],
 };
-const FIXED = ['maybe', 'no']; // the two swipes
 const COLORS = ['#5fd6e0', '#ff8fcf', '#b5d44a', '#d9a066', '#f0a3a3', '#e6e08a'];
 const MAX_TAGS = 8;
 let { lists, choices, tags, history } = loadState();
 // lists: { custom: [{ id, name, color }], removed: [id] }, choices: talk id -> priority,
 // tags: talk id -> [tag id], history: [talk id, previous priority]
-let KINDS, TAGS; // priorities and tags in use: id -> [name, color]
+let TAGS; // tags in use: id -> [name, color]
 const allTags = () => ({ fun: ['💃 Pure fun', 'var(--fun)'], later: ['Watch later', '#8fb0ff'], ...Object.fromEntries(lists.custom.map(l => [l.id, [l.name, l.color]])) });
-const inUse = all => Object.fromEntries(Object.entries(all).filter(([k]) => FIXED.includes(k) || !lists.removed.includes(k)));
-const useLists = () => { KINDS = inUse(PRIORITIES); TAGS = inUse(allTags()); };
+const useLists = () => { TAGS = Object.fromEntries(Object.entries(allTags()).filter(([k]) => !lists.removed.includes(k))); };
 useLists();
 
 let data = await readSchedule();
@@ -44,8 +42,7 @@ const filtered = () => (data?.talks || []).filter(t =>
 // German only (or Swiss German); bilingual and unlabelled events stay.
 const isGerman = t => { const l = t.lang.toLowerCase().split(/[^a-z]+/).filter(Boolean); return l.length > 0 && l.every(x => ['de', 'gsw'].includes(x)); };
 // Applies to sorting only, so German talks already picked stay in the plan.
-// A talk whose priority was removed counts as unsorted.
-const kind = t => KINDS[choices[t.id]] ? choices[t.id] : null;
+const kind = t => PRIORITIES[choices[t.id]] ? choices[t.id] : null;
 const queue = () => filtered().filter(t => !kind(t) && !(settings.hideGerman && isGerman(t)) && t.ts + t.mins * 6e4 > Date.now());
 const dayName = t => `Day ${t.day}, ${new Date(t.date + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`;
 const say = m => { $('status').textContent = m; };
@@ -83,7 +80,7 @@ const where = t => [
 ];
 // One button per priority, with the talk's current one highlighted.
 function listButtons(t, after) {
-  return Object.entries(KINDS).map(([n, [name, color]]) => {
+  return Object.entries(PRIORITIES).map(([n, [name, color]]) => {
     const b = el('button', { textContent: name, onclick: () => { choose(t.id, n); after(); } });
     b.style.setProperty('--c', color);
     b.setAttribute('aria-pressed', n === kind(t));
@@ -200,11 +197,9 @@ function drawDeck() {
 
 function drawButtons(t) {
   $('no').disabled = $('maybe').disabled = !t;
-  const ids = ['prio', 'yes'].filter(k => KINDS[k]);
-  $('lists').style.setProperty('--n', ids.length || 1);
-  $('lists').replaceChildren(...ids.map(k => {
-    const b = el('button', { id: k, disabled: !t, textContent: KINDS[k][0], onclick: () => decide(k) });
-    b.style.background = KINDS[k][1];
+  $('lists').replaceChildren(...['prio', 'yes'].map(k => {
+    const b = el('button', { id: k, disabled: !t, textContent: PRIORITIES[k][0], onclick: () => decide(k) });
+    b.style.background = PRIORITIES[k][1];
     return b;
   }));
   // Tags don't move on to the next talk, so several can be set before choosing a priority.
@@ -287,7 +282,7 @@ function drawPlan() {
   const all = filtered();
   $('left').textContent = data ? `${queue().length} left` : '';
   const tagged = t => !onlyTags.size || tagsOf(t).some(k => onlyTags.has(k));
-  $('chips').replaceChildren(...Object.entries(KINDS).map(([k, [name, color]]) => {
+  $('chips').replaceChildren(...Object.entries(PRIORITIES).map(([k, [name, color]]) => {
     const b = el('button', { textContent: `${name} ${all.filter(t => kind(t) === k).length}`, onclick: () => {
       hidden.has(k) ? hidden.delete(k) : hidden.add(k); drawPlan();
     } });
@@ -323,7 +318,7 @@ function drawPlan() {
     const d = el('details', { className: k === 'maybe' && clash.length ? 'beaten' : '', open: open.includes(t.id) },
       el('summary', {}, el('i'), el('b', { textContent: t.start }),
         el('span', {}, el('strong', { textContent: t.title }),
-          el('div', { className: 'meta', textContent: `${t.room} · ${t.mins} min · ${KINDS[k][0]}` }), recLabel(t),
+          el('div', { className: 'meta', textContent: `${t.room} · ${t.mins} min · ${PRIORITIES[k][0]}` }), recLabel(t),
           ...tagsOf(t).map(n => { const s = el('span', { className: `rec label ${n === 'fun' ? 'fun' : ''}`, textContent: TAGS[n][0] }); s.style.setProperty('--c', TAGS[n][1]); return s; }),
           clash.length && el('span', { className: 'clash', textContent: `Overlaps ${clash.map(o => o.title).join(', ')}` }),
           ...next.map(o => o.room === t.room
@@ -333,7 +328,7 @@ function drawPlan() {
       el('div', { className: 'set' }, ...tagButtons(t, drawPlan)),
       el('div', { className: 'set' }, ...listButtons(t, drawPlan),
         el('button', { textContent: 'Sort again', onclick: () => { choose(t.id, null); drawPlan(); } }), calendarButton(t), shareButton(t)));
-    d.style.setProperty('--c', KINDS[k][1]);
+    d.style.setProperty('--c', PRIORITIES[k][1]);
     d.dataset.id = t.id;
     out.push(d);
   }
@@ -341,7 +336,7 @@ function drawPlan() {
   $('list').replaceChildren(...out);
 }
 
-/* ---------- editing priorities and tags ---------- */
+/* ---------- editing tags ---------- */
 const cog = () => el('button', { className: 'cog', textContent: '⚙\uFE0E', ariaLabel: 'Settings', title: 'Settings', onclick: openSettings });
 function openSettings() { drawEditor(); $('editor').showModal(); $('editor').focus(); }
 const listSay = m => { $('list-status').textContent = m; };
@@ -352,30 +347,25 @@ function saveLists(message) {
   drawEditor();
   listSay(ok ? message : 'Browser storage is unavailable, so this change will be lost.');
 }
-const everything = () => ({ ...PRIORITIES, ...allTags() });
-const active = k => !!(KINDS[k] || TAGS[k]);
-function removeList(k) {
-  const [name] = everything()[k], isTag = !!TAGS[k];
-  const n = isTag ? Object.values(tags).filter(v => v.includes(k)).length : Object.values(choices).filter(v => v === k).length;
-  const what = `${n} ${n === 1 ? 'talk' : 'talks'}`;
-  if (n && !confirm(isTag ? `Remove "${name}" from ${what}? Bring the tag back any time to get it back on them.`
-    : `Remove "${name}"? ${what} will be unsorted again. Bring it back any time to undo that.`)) return;
+function removeTag(k) {
+  const [name] = TAGS[k], n = Object.values(tags).filter(v => v.includes(k)).length;
+  if (n && !confirm(`Remove "${name}" from ${n} ${n === 1 ? 'talk' : 'talks'}? Bring the tag back any time to get it back on them.`)) return;
   lists.removed.push(k);
   onlyTags.delete(k);
   saveLists(`Removed ${name}.`);
 }
 const full = () => Object.keys(TAGS).length >= MAX_TAGS && (listSay(`${MAX_TAGS} tags is the maximum. Remove one first.`), true);
 function bringBack(k) {
-  if (!PRIORITIES[k] && full()) return;
+  if (full()) return;
   lists.removed = lists.removed.filter(x => x !== k);
-  saveLists(`${everything()[k][0]} is back.`);
+  saveLists(`${allTags()[k][0]} is back.`);
 }
 function addTag(name) {
   name = name.trim();
   if (!name) return listSay('Type a name first.');
   const plain = n => n.replace('💃', '').trim().toLowerCase();
-  const same = Object.entries(everything()).find(([, [n]]) => plain(n) === plain(name));
-  if (same) return active(same[0]) ? listSay(`${same[1][0]} already exists.`) : bringBack(same[0]);
+  const same = Object.entries({ ...PRIORITIES, ...allTags() }).find(([, [n]]) => plain(n) === plain(name));
+  if (same) return PRIORITIES[same[0]] || TAGS[same[0]] ? listSay(`${same[1][0]} already exists.`) : bringBack(same[0]);
   if (full()) return;
   const used = lists.custom.map(l => l.color);
   const color = COLORS.find(c => !used.includes(c)) || COLORS[used.length % COLORS.length];
@@ -385,16 +375,13 @@ function addTag(name) {
 }
 function drawEditor() {
   listSay('');
-  for (const [id, all] of [['priority-rows', PRIORITIES], ['tag-rows', allTags()]]) {
-    $(id).replaceChildren(...Object.entries(all).map(([k, [name, color]]) => {
-      const on = active(k);
-      const row = el('li', { className: on ? '' : 'off' }, el('i'), el('span', { textContent: name }),
-        FIXED.includes(k) ? el('span', { className: 'meta', textContent: 'Swipe, always on' })
-          : el('button', { textContent: on ? 'Remove' : 'Bring back', ariaLabel: `${on ? 'Remove' : 'Bring back'} ${name}`, onclick: () => on ? removeList(k) : bringBack(k) }));
-      row.style.setProperty('--c', color);
-      return row;
-    }));
-  }
+  $('tag-rows').replaceChildren(...Object.entries(allTags()).map(([k, [name, color]]) => {
+    const on = !!TAGS[k];
+    const row = el('li', { className: on ? '' : 'off' }, el('i'), el('span', { textContent: name }),
+      el('button', { textContent: on ? 'Remove' : 'Bring back', ariaLabel: `${on ? 'Remove' : 'Bring back'} ${name}`, onclick: () => on ? removeTag(k) : bringBack(k) }));
+    row.style.setProperty('--c', color);
+    return row;
+  }));
 }
 
 /* ---------- shell ---------- */
@@ -438,7 +425,7 @@ $('tab-sort').onclick = () => show('sort');
 $('tab-plan').onclick = () => show('plan');
 $('tab-readme').onclick = () => show('readme');
 $('day').onchange = $('track').onchange = $('rec').onchange = draw;
-for (const k of FIXED) $(k).onclick = () => decide(k);
+for (const k of ['maybe', 'no']) $(k).onclick = () => decide(k);
 $('add').onsubmit = e => { e.preventDefault(); addTag($('new-list').value); };
 $('undo').onclick = undo;
 $('tagbar').append(cog());
@@ -491,7 +478,7 @@ addEventListener('storage', e => {
 document.addEventListener('keydown', e => {
   if (view !== 'sort' || document.querySelector('dialog[open]') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('select')) return;
   const k = { ArrowLeft: 'no', ArrowRight: 'maybe', y: 'prio', h: 'yes' }[e.key];
-  if (KINDS[k]) { e.preventDefault(); decide(k); } else if (e.key === 'u') undo();
+  if (PRIORITIES[k]) { e.preventDefault(); decide(k); } else if (e.key === 'u') undo();
   else if (e.key === 'f') document.querySelector('#tags [data-tag=fun]')?.click();
 });
 

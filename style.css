@@ -45,8 +45,7 @@ a{color:inherit}
 .stamp.no{right:18px;background:var(--no)}
 #actions{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;flex:none}
 #actions button{grid-column:span 2;padding:0 6px}
-#lists{grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}
-#lists:empty{display:none}
+#lists{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #actions #lists button{grid-column:auto;line-height:1.2;min-height:58px;font-weight:700;color:var(--bg);border:0;overflow-wrap:anywhere}
 #tagbar{grid-column:1/-1;display:flex;gap:8px;min-width:0}
 #tags{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}

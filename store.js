@@ -70,7 +70,7 @@ export function loadState() {
   return { lists, choices: s.choices, tags, history };
 }
 
-// People's own tags, plus the ids of tags and priorities they took out ("lists" is the name
+// People's own tags, plus the ids of tags they took out ("lists" is the name
 // from before tags). Removing never deletes: the talks keep it, so it can be brought back.
 export function cleanLists(d) {
   const custom = (Array.isArray(d?.custom) ? d.custom : [])
