@@ -13,8 +13,11 @@ header{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:10px 16p
 nav,#side{grid-column:span 3;min-width:0}
 header select{grid-column:span 2;padding:0 4px 0 8px;font-size:.88rem}
 nav{display:flex}
-nav button{border-radius:8px 0 0 8px;flex:1}
-nav button+button{border-radius:0 8px 8px 0;border-left:0}
+nav button{flex:1 1 auto;padding:0 6px;font-size:.88rem;border-radius:0}
+nav button+button{border-left:0}
+nav button:first-child{border-radius:8px 0 0 8px}
+nav button:last-child{border-radius:0 8px 8px 0}
+[data-view=readme] header select,[data-view=readme] #side{display:none}
 #side{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap}
 #german{padding:0 6px;font-size:.82rem}
 nav [aria-pressed=true],#german[aria-pressed=true]{background:var(--fg);color:var(--bg);font-weight:600}
@@ -48,7 +51,9 @@ a{color:inherit}
 #actions #lists.many button{min-height:46px;font-size:.92rem}
 #actions .no{border-color:var(--no)}#actions .maybe{border-color:var(--maybe)}
 .empty{height:100%;display:grid;place-content:center;text-align:center;gap:12px;color:var(--dim)}
-#plan{overflow-y:auto}
+#plan,#readme{overflow-y:auto}
+#readme h2{font-size:1.1rem;margin:20px 0 4px}
+#readme p{margin:0 0 8px}
 #chips{display:flex;flex-wrap:wrap;gap:8px}
 #chips button{border-radius:22px;padding:0 12px}
 #chips [aria-pressed=true]{background:var(--c);color:var(--bg);border-color:var(--c);font-weight:600}

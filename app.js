@@ -346,10 +346,11 @@ function drawEditor() {
 }
 
 /* ---------- shell ---------- */
-function draw() { view === 'sort' ? drawDeck() : drawPlan(); }
+function draw() { if (view === 'sort') drawDeck(); else if (view === 'plan') drawPlan(); }
 function show(v) {
   view = v;
-  for (const n of ['sort', 'plan']) { $(n).hidden = n !== v; $('tab-' + n).setAttribute('aria-pressed', n === v); }
+  document.body.dataset.view = v;
+  for (const n of ['sort', 'plan', 'readme']) { $(n).hidden = n !== v; $('tab-' + n).setAttribute('aria-pressed', n === v); }
   draw();
 }
 function fill(sel, all, opts) {
@@ -383,6 +384,7 @@ async function refresh() {
 
 $('tab-sort').onclick = () => show('sort');
 $('tab-plan').onclick = () => show('plan');
+$('tab-readme').onclick = () => show('readme');
 $('day').onchange = $('track').onchange = $('rec').onchange = draw;
 for (const k of FIXED) $(k).onclick = () => decide(k);
 $('add').onsubmit = e => { e.preventDefault(); addList($('new-list').value); };

@@ -112,5 +112,9 @@ for(const y of ['OpenWrt Meetup','Awareness network meeting','Häkeln für Anfä
 assert.equal(group(w('x',{track:'DJ-Set'})),'music');assert.equal(group(w('x',{type:'live performance'})),'music');assert.equal(group(w('x')),'workshop');assert.equal(group(w('x',{track:'Science',main:true})),'main');
 assert.equal(group(w('x',{track:'Science',main:undefined})),'main'); // schedule saved before "main" existed
 
+// readme tab: opens, leaves choices alone, sorting keys are off, and the way back works
+await plan({g1:'yes'});await p.click('#tab-readme');assert(await p.isVisible('#readme'));assert(!await p.isVisible('#plan'));await p.keyboard.press('h');assert.deepEqual(await ch(),{g1:'yes'});
+await p.click('#tab-sort');assert(await p.isVisible('.card:not(.next)'));assert(await p.isVisible('#day'));assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
+
 assert.deepEqual(errs.filter(e=>!e.includes('ERR_FAILED')),[]); // the API stays blocked on purpose
 console.log('PASS');await b.close();s.close()})().catch(e=>{console.error(e);process.exit(1)});
