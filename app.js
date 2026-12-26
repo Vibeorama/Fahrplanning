@@ -2,9 +2,10 @@ import { parse, fetchSchedule } from './schedule.js';
 import { load, save, readSchedule, writeSchedule, KEYS, exportChoices, importChoices } from './store.js';
 
 const $ = id => document.getElementById(id);
-// Highest priority first.
+// Highest priority first. Keys are what's stored in browsers: 'yes' means
+// "Highest pri" and 'prio' means "Yes". Rename labels freely, never the keys.
 const KINDS = {
-  yes: ['Absolutely yes', 'var(--yes)'], prio: ['Prioritized', 'var(--prio)'],
+  yes: ['Highest pri', 'var(--yes)'], prio: ['Yes', 'var(--prio)'],
   fun: ['Pure fun', 'var(--fun)'],
   maybe: ['Maybe', 'var(--maybe)'], no: ['No', 'var(--no)'],
 };
@@ -268,7 +269,7 @@ addEventListener('storage', e => {
 });
 document.addEventListener('keydown', e => {
   if (view !== 'sort' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('select')) return;
-  const k = { ArrowLeft: 'no', ArrowRight: 'maybe', p: 'prio', f: 'fun', y: 'yes' }[e.key];
+  const k = { ArrowLeft: 'no', ArrowRight: 'maybe', y: 'prio', f: 'fun', h: 'yes' }[e.key];
   if (k) { e.preventDefault(); decide(k); } else if (e.key === 'u') undo();
 });
 

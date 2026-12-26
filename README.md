@@ -6,12 +6,12 @@ Swipe through the 40C3 Fahrplan.
 |---|---|---|
 | No | swipe left | ← |
 | Maybe | swipe right | → |
-| Prioritize this | button | p |
+| Yes | button | y |
 | Pure fun | button | f |
-| Absolutely yes (highest) | button | y |
+| Highest pri | button | h |
 | Undo | button | u |
 
-**Plan** lists your picks by time and flags overlaps between prioritized and yes talks.
+**Plan** lists your picks by time and flags overlaps between Highest pri and Yes talks.
 **Hide German** (on by default) skips German-only events while sorting. Bilingual events and your existing picks stay.
 Every event is labelled **Recorded**, **Not recorded** or **Recording unknown** (neither the event nor its room says), and you can filter by it.
 The schedule loads live from `api.events.ccc.de`. 
