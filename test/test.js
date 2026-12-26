@@ -55,11 +55,11 @@ await p.selectOption('#rec','no');await p.click('#yes');await p.click('#tab-plan
 
 // tags: add, set several, remove, bring back, back up
 await p.evaluate(()=>{localStorage.clear()});await p.reload();await left(3);await p.click('#german');await left(5);
-await p.click('#tab-plan');await p.click('#edit');
+await p.click('#tab-plan');await p.click('#tag-chips .cog');
 const add=async n=>{await p.fill('#new-list',n);await p.click('#add button')};const st=()=>p.textContent('#list-status');
-await add('<b>Bring Mum</b>');await add('pure FUN');assert.match(await st(),/already exists/);await add('highest PRI');assert.match(await st(),/already exists/);await add('  ');assert.match(await st(),/Type a name/);
+await add('<b>Bring Mum</b>');await add('pure FUN');assert.match(await st(),/already exists/);await add('watch LATER');assert.match(await st(),/already exists/);await add('highest PRI');assert.match(await st(),/already exists/);await add('  ');assert.match(await st(),/Type a name/);
 const L=()=>p.evaluate(()=>JSON.parse(localStorage['fahrplanning.lists']));const id=(await L()).custom[0].id;assert.equal((await L()).custom.length,1);
-await p.click('#tab-sort');const own=`[data-tag="${id}"]`;assert.equal(await p.textContent('#tags '+own),'<b>Bring Mum</b>');
+await p.click('#close-editor');await p.click('#tab-sort');const own=`[data-tag="${id}"]`;assert.equal(await p.textContent('#tags '+own),'<b>Bring Mum</b>');
 await p.click('#tags '+own);await p.keyboard.press('f');await left(5);assert.deepEqual(await tg(),{g1:[id,'fun']});assert.equal(await p.locator('#tags [aria-pressed=true]').count(),2); // stays on the card
 await p.click('#yes');await left(4);assert.equal(await p.locator('#tags [aria-pressed=true]').count(),0);
 await p.click('#tags [data-tag=fun]');await p.click('#tags [data-tag=fun]');await p.click('#prio');await left(3);assert.deepEqual(await tg(),{g1:[id,'fun']});
@@ -68,15 +68,21 @@ await p.click('#tab-plan');const rows=()=>p.locator('#list details').count();ass
 await p.click('#tag-chips >> text=Pure fun 1');assert.equal(await rows(),1);
 await p.click('#list summary');await p.click('#list .set '+'>> text=Bring Mum');assert(await p.isVisible('#list details[open]'),'stays open');await p.click('#list .set '+'>> text=Bring Mum');await p.click('#tag-chips >> text=Pure fun 1');assert.equal(await rows(),2);
 const [dl2]=await Promise.all([p.waitForEvent('download'),p.evaluate(()=>{navigator.canShare=()=>false;document.querySelector('#backup').click()})]);const saved2=fs.readFileSync(await dl2.path());
-await p.click('#edit');for(const n of ['<b>Bring Mum</b>','💃 Pure fun','Yes'])await p.getByRole('button',{name:'Remove '+n,exact:true}).click();
+await p.click('#tag-chips .cog');for(const n of ['<b>Bring Mum</b>','💃 Pure fun','Watch later','Yes'])await p.getByRole('button',{name:'Remove '+n,exact:true}).click();
 assert.equal(await rows(),1);assert.equal(await p.locator('#list .label').count(),0);await p.reload();await left(4);assert.equal(await p.locator('#tags button,#prio').count(),0);
 assert.deepEqual(await ch(),{g1:'yes',g2:'prio'});assert.equal((await tg()).g1.length,2);await p.keyboard.press('f');await p.keyboard.press('y');await left(4);assert.equal((await tg()).g1.length,2);
-await p.click('#tab-plan');await p.click('#edit');await p.getByRole('button',{name:'Bring back <b>Bring Mum</b>'}).click();await add('pure fun');await p.getByRole('button',{name:'Bring back Yes'}).click();await left(3);assert.equal(await p.locator('#list .label').count(),2);
+await p.click('#tab-plan');await p.click('#tag-chips .cog');await p.getByRole('button',{name:'Bring back <b>Bring Mum</b>'}).click();await add('pure fun');await p.getByRole('button',{name:'Bring back Yes'}).click();await left(3);assert.equal(await p.locator('#list .label').count(),2);
 const restore=async(b,n)=>{await p.evaluate(()=>{localStorage.clear()});await p.reload();await p.waitForSelector('.card');await p.click('#tab-plan');await p.setInputFiles('#restore',{name:'b.json',mimeType:'application/json',buffer:Buffer.from(b)});await p.waitForFunction(n=>document.querySelector('#status').textContent.startsWith('Restored '+n),n)};
 await restore(saved2,2);assert.equal(await p.locator('#list .label').count(),2);assert.deepEqual(await ch(),{g1:'yes',g2:'prio'});
-await p.click('#edit');for(let i=0;i<8;i++)await add('Extra tag number '+i);assert.match(await st(),/maximum/);
-await p.click('#tab-sort');assert.equal(await p.locator('#tags button').count(),8);assert((await p.locator('#deck').boundingBox()).height>250,'card keeps room');
+await p.click('#tag-chips .cog');for(let i=0;i<8;i++)await add('Extra tag number '+i);assert.match(await st(),/maximum/);
+await p.click('#close-editor');await p.click('#tab-sort');assert.equal(await p.locator('#tags button').count(),8);assert((await p.locator('#deck').boundingBox()).height>250,'card keeps room');
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
+// someone's own Watch later turns into the standard one, on load and from a backup; a removed one stays removed
+const wl=(rm=[])=>({custom:[{id:'cwl1',name:'watch Later',color:'#5fd6e0'},{id:'cx1',name:'X',color:'#ff8fcf'}],removed:rm}),wt={g1:['cwl1','cx1'],g2:['later','cwl1']},wn={g1:['later','cx1'],g2:['later']};
+for(const rm of [[],['cwl1']]){await p.evaluate(([l,t])=>{localStorage.clear();localStorage['fahrplanning.lists']=JSON.stringify(l);localStorage['fahrplanning.tags']=JSON.stringify(t)},[wl(rm),wt]);
+await p.reload();await p.waitForSelector('.card');assert.deepEqual(await tg(),wn);assert.deepEqual(await L(),{custom:[wl().custom[1]],removed:rm.length?['later']:[]});assert.equal(await p.locator('#tags [data-tag=later]').count(),rm.length?0:1)}
+await restore(JSON.stringify({app:'fahrplanning',format:3,choices:{g1:'yes'},tags:wt,lists:wl()}),1);assert.deepEqual(await tg(),wn);
+await p.click('#tab-sort');await p.click('#tagbar .cog');assert(await p.isVisible('#editor'));const before=await ch();await p.keyboard.press('h');assert.deepEqual(await ch(),before);await p.click('#close-editor');
 // upgrade from lists: Pure fun and own lists become Maybe plus a tag; removed ones stay unsorted; nothing is lost
 const oldC={g1:'fun',g2:'cabc1',g3:'yes',g4:'cgone1',g5:'no',gone:'fun'},oldL={custom:[{id:'cabc1',name:'Mum',color:'#5fd6e0'},{id:'cgone1',name:'Old',color:'#ff8fcf'}],removed:['cgone1']};
 const newC={g1:'maybe',g2:'maybe',g3:'yes',g5:'no',gone:'maybe'},newT={g1:['fun'],g2:['cabc1'],g4:['cgone1'],gone:['fun']};
@@ -108,12 +114,12 @@ await p.click('#tab-sort');await p.click('.card:not(.next) .share');await p.wait
 await p.keyboard.press('h');assert.deepEqual(await ch(),{g1:'yes'}); // sorting keys are off behind the dialog
 await p.click('text=Share link');await p.click('text=Copy link');const sent=await p.evaluate(()=>window.sent);
 assert.equal(sent.url,B+'#event=g2');assert.match(sent.text,/Talk number 2\nDay 1.*11:30, Zero/);assert.equal(await p.evaluate(()=>window.copied),sent.url);
-await p.click('dialog >> text=Close');assert.deepEqual(await ch(),{g1:'yes'});
+await p.click('#dialog >> text=Close');assert.deepEqual(await ch(),{g1:'yes'});
 const c2=await b.newContext({viewport:{width:360,height:700}});await c2.route('https://api.events.ccc.de/**',r=>r.fulfill({json:f2,headers:{'access-control-allow-origin':'*'}}));
-const n=await c2.newPage();await n.goto(sent.url);await n.waitForSelector('dialog[open] h2');assert.equal(await n.textContent('dialog h2'),'Talk number 2');
+const n=await c2.newPage();await n.goto(sent.url);await n.waitForSelector('#dialog[open] h2');assert.equal(await n.textContent('#dialog h2'),'Talk number 2');
 await n.click('dialog .set >> text=Pure fun');await n.click('dialog .set >> text=Maybe');assert.deepEqual(await n.locator('dialog [aria-pressed=true]').allTextContents(),['Maybe','💃 Pure fun']);assert.equal(await n.evaluate(()=>localStorage['fahrplanning.choices']+localStorage['fahrplanning.tags']),'{"g2":"maybe"}{"g2":["fun"]}');
-await n.click('dialog >> text=Close');await n.evaluate(()=>{location.hash='#event=g4'});await n.waitForSelector('dialog[open]');assert.equal(await n.textContent('dialog h2'),'Talk number 4');
-await n.goto('about:blank');await n.goto(B+'#event=nope%3Cimg%3E');await n.waitForSelector('dialog[open]');assert.equal(await n.textContent('dialog h2'),'Event not found');
+await n.click('#dialog >> text=Close');await n.evaluate(()=>{location.hash='#event=g4'});await n.waitForSelector('dialog[open]');assert.equal(await n.textContent('#dialog h2'),'Talk number 4');
+await n.goto('about:blank');await n.goto(B+'#event=nope%3Cimg%3E');await n.waitForSelector('dialog[open]');assert.equal(await n.textContent('#dialog h2'),'Event not found');
 
 // main talks: a track is not enough (DJ sets have one), it must be in a lecture hall
 await plan({});await p.click('#tab-sort');await p.click('#german');await left(5);

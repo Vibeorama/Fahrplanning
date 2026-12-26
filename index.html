@@ -34,7 +34,7 @@
 <main id="sort">
   <div id="deck"></div>
   <div id="actions">
-    <div id="tags" role="group" aria-label="Tags"></div>
+    <div id="tagbar"><div id="tags" role="group" aria-label="Tags"></div></div>
     <div id="lists"></div>
     <button id="no" class="no">← No</button>
     <button id="undo">Undo</button>
@@ -45,17 +45,6 @@
 <main id="plan" hidden>
   <div id="chips"></div>
   <div id="tag-chips" role="group" aria-label="Only show talks tagged"></div>
-  <section id="editor" aria-label="Edit priorities and tags" hidden>
-    <h2>Tags</h2>
-    <ul id="tag-rows" class="rows"></ul>
-    <form id="add">
-      <input id="new-list" maxlength="20" placeholder="New tag name" aria-label="New tag name" autocomplete="off">
-      <button>Add</button>
-    </form>
-    <p id="list-status" class="meta" role="status"></p>
-    <h2>Priorities</h2>
-    <ul id="priority-rows" class="rows"></ul>
-  </section>
   <div id="list"></div>
   <footer>
     <button id="reload">Refresh Fahrplan</button>
@@ -69,9 +58,9 @@
 </main>
 <main id="readme" hidden>
   <h2>Sort</h2>
-  <p>Swipe left for No, right for Maybe, or tap Yes or Highest pri. Tags like Pure fun are extra: set as many as you like first, then choose. Talks come by start time. Undo takes back the last choice.</p>
+  <p>Swipe left for No, right for Maybe, or tap Yes or Highest pri. Tags like Pure fun or Watch later are extra: set as many as you like first, then choose. The cog next to them opens the settings, where you add your own tags and remove ones you don't use. Talks come by start time. Undo takes back the last choice.</p>
   <h2>Plan</h2>
-  <p>Your picks by time. Tap one to read more or change its priority and tags. Tap a tag at the top to see only talks with it. The plan also points out overlaps and changes between rooms with less than 15 minutes. A Maybe that overlaps a Yes or Highest pri is greyed out, but its 💃 Pure fun tag stays in color. Edit adds or removes tags.</p>
+  <p>Your picks by time. Tap one to read more or change its priority and tags. Tap a tag at the top to see only talks with it. The plan also points out overlaps and changes between rooms with less than 15 minutes. A Maybe that overlaps a Yes or Highest pri is greyed out, but its 💃 Pure fun tag stays in color.</p>
   <p>Add to calendar, inside an opened talk, puts it in your phone's calendar. That copy doesn't change if the talk is moved later.</p>
   <h2>Filters</h2>
   <p>The menus at the top apply to Sort and Plan. If a pick seems to be missing from your plan, set them to All days, Everything and Rec: any. Hide German only affects sorting.</p>
@@ -84,6 +73,19 @@
   <p>After one visit online the app works offline. Your choices are stored only in this browser, so they don't sync between devices. Use Back up choices at the bottom of Plan to keep a copy. Share sends only the event, never your choices.</p>
   <p class="meta">Unofficial app, not made by the CCC. Check the official Fahrplan for last-minute changes.</p>
 </main>
+<dialog id="editor" tabindex="-1" aria-label="Settings">
+  <button id="close-editor" class="share">Close</button>
+  <h1>Settings</h1>
+  <h2>Tags</h2>
+  <ul id="tag-rows" class="rows"></ul>
+  <form id="add">
+    <input id="new-list" maxlength="20" placeholder="New tag name" aria-label="New tag name" autocomplete="off">
+    <button>Add</button>
+  </form>
+  <p id="list-status" class="meta" role="status"></p>
+  <h2>Priorities</h2>
+  <ul id="priority-rows" class="rows"></ul>
+</dialog>
 <dialog id="dialog" tabindex="-1"></dialog>
 <script type="module" src="app.js"></script>
 </body>

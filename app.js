@@ -1,5 +1,5 @@
 import { parse, fetchSchedule, group, isTech, calendarFile } from './schedule.js';
-import { load, save, loadState, readSchedule, writeSchedule, KEYS, exportChoices, importChoices } from './store.js';
+import { load, save, loadState, readSchedule, writeSchedule, KEYS, exportChoices, importChoices, adoptWatchLater } from './store.js';
 
 const $ = id => document.getElementById(id);
 // A talk has one priority and any number of tags. Highest priority first. Keys are what's
@@ -10,13 +10,13 @@ const PRIORITIES = {
   maybe: ['Maybe', 'var(--maybe)'], no: ['No', 'var(--no)'],
 };
 const FIXED = ['maybe', 'no']; // the two swipes
-const COLORS = ['#5fd6e0', '#ff8fcf', '#b5d44a', '#d9a066', '#8fb0ff', '#e6e08a'];
+const COLORS = ['#5fd6e0', '#ff8fcf', '#b5d44a', '#d9a066', '#f0a3a3', '#e6e08a'];
 const MAX_TAGS = 8;
 let { lists, choices, tags, history } = loadState();
 // lists: { custom: [{ id, name, color }], removed: [id] }, choices: talk id -> priority,
 // tags: talk id -> [tag id], history: [talk id, previous priority]
 let KINDS, TAGS; // priorities and tags in use: id -> [name, color]
-const allTags = () => ({ fun: ['💃 Pure fun', 'var(--fun)'], ...Object.fromEntries(lists.custom.map(l => [l.id, [l.name, l.color]])) });
+const allTags = () => ({ fun: ['💃 Pure fun', 'var(--fun)'], later: ['Watch later', '#8fb0ff'], ...Object.fromEntries(lists.custom.map(l => [l.id, [l.name, l.color]])) });
 const inUse = all => Object.fromEntries(Object.entries(all).filter(([k]) => FIXED.includes(k) || !lists.removed.includes(k)));
 const useLists = () => { KINDS = inUse(PRIORITIES); TAGS = inUse(allTags()); };
 useLists();
@@ -294,7 +294,7 @@ function drawPlan() {
     b.style.setProperty('--c', color);
     b.setAttribute('aria-pressed', !hidden.has(k));
     return b;
-  }), el('button', { id: 'edit', textContent: editing ? 'Done' : 'Edit', onclick: () => { editing = !editing; drawPlan(); } }));
+  }));
   const sorted = all.filter(t => kind(t) && !hidden.has(kind(t)));
   $('tag-chips').replaceChildren(...Object.entries(TAGS).map(([k, [name, color]]) => {
     const b = el('button', { className: 'tag', textContent: `${name} ${sorted.filter(t => tagsOf(t).includes(k)).length}`, onclick: () => {
@@ -304,9 +304,8 @@ function drawPlan() {
     b.setAttribute('aria-pressed', onlyTags.has(k));
     return b;
   }));
-  $('tag-chips').hidden = !Object.keys(TAGS).length;
+  $('tag-chips').append(cog());
   const open = [...document.querySelectorAll('#list details[open]')].map(d => d.dataset.id);
-  drawEditor();
   const picked = (...ks) => (data?.talks || []).filter(t => ks.includes(kind(t)));
   const firm = picked('yes', 'prio');
   const out = [];
@@ -343,12 +342,14 @@ function drawPlan() {
 }
 
 /* ---------- editing priorities and tags ---------- */
-let editing = false;
+const cog = () => el('button', { className: 'cog', textContent: '⚙\uFE0E', ariaLabel: 'Settings', title: 'Settings', onclick: openSettings });
+function openSettings() { drawEditor(); $('editor').showModal(); $('editor').focus(); }
 const listSay = m => { $('list-status').textContent = m; };
 function saveLists(message) {
   useLists();
   const ok = save('lists', lists);
   draw();
+  drawEditor();
   listSay(ok ? message : 'Browser storage is unavailable, so this change will be lost.');
 }
 const everything = () => ({ ...PRIORITIES, ...allTags() });
@@ -383,7 +384,6 @@ function addTag(name) {
   saveLists(`Added ${name}.`);
 }
 function drawEditor() {
-  $('editor').hidden = !editing;
   listSay('');
   for (const [id, all] of [['priority-rows', PRIORITIES], ['tag-rows', allTags()]]) {
     $(id).replaceChildren(...Object.entries(all).map(([k, [name, color]]) => {
@@ -441,9 +441,11 @@ $('day').onchange = $('track').onchange = $('rec').onchange = draw;
 for (const k of FIXED) $(k).onclick = () => decide(k);
 $('add').onsubmit = e => { e.preventDefault(); addTag($('new-list').value); };
 $('undo').onclick = undo;
-$('dialog').onclick = e => { // a tap on the backdrop closes it
-  const r = $('dialog').getBoundingClientRect();
-  if (e.target === $('dialog') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('dialog').close();
+$('tagbar').append(cog());
+$('close-editor').onclick = () => $('editor').close();
+for (const d of [$('dialog'), $('editor')]) d.onclick = e => { // a tap on the backdrop closes it
+  const r = d.getBoundingClientRect();
+  if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
 };
 $('german').onclick = () => { setGerman(!settings.hideGerman); draw(); };
 $('reload').onclick = refresh;
@@ -473,6 +475,7 @@ $('restore').onchange = async e => {
     lists.custom.push(...got.lists.custom.filter(l => !mine.includes(l.id)));
     // Keep a list removed only if nothing restored needs it.
     lists.removed = [...new Set([...lists.removed, ...got.lists.removed])].filter(k => !used.includes(k) || got.lists.removed.includes(k));
+    ({ lists, tags } = adoptWatchLater(lists, tags));
     useLists();
     const ok = save('lists', lists) && save('tags', tags) && save('choices', choices); save('history', history);
     draw();
@@ -486,7 +489,7 @@ addEventListener('storage', e => {
   ({ lists, choices, tags, history } = loadState()); useLists(); draw();
 });
 document.addEventListener('keydown', e => {
-  if (view !== 'sort' || $('dialog').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('select')) return;
+  if (view !== 'sort' || document.querySelector('dialog[open]') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('select')) return;
   const k = { ArrowLeft: 'no', ArrowRight: 'maybe', y: 'prio', h: 'yes' }[e.key];
   if (KINDS[k]) { e.preventDefault(); decide(k); } else if (e.key === 'u') undo();
   else if (e.key === 'f') document.querySelector('#tags [data-tag=fun]')?.click();

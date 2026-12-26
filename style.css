@@ -48,8 +48,9 @@ a{color:inherit}
 #lists{grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}
 #lists:empty{display:none}
 #actions #lists button{grid-column:auto;line-height:1.2;min-height:58px;font-weight:700;color:var(--bg);border:0;overflow-wrap:anywhere}
-#tags{grid-column:1/-1;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
-#tags:empty{display:none}
+#tagbar{grid-column:1/-1;display:flex;gap:8px;min-width:0}
+#tags{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.cog{flex:none;width:44px;padding:0!important;font-size:1.35rem;line-height:1}
 #actions #tags button{flex:none;padding:0 12px}
 .tag{border-radius:22px;border:1px dashed var(--c);font-size:.92rem}
 .tag[aria-pressed=true]{background:var(--c);color:var(--bg);border-style:solid;font-weight:600}
@@ -64,8 +65,8 @@ a{color:inherit}
 #chips{display:flex;flex-wrap:wrap;gap:8px}
 #chips button{border-radius:22px;padding:0 12px}
 #chips [aria-pressed=true]{background:var(--c);color:var(--bg);border-color:var(--c);font-weight:600}
-#editor h2{font-size:1rem;margin:12px 0 0}
-#editor{margin-top:12px;padding:4px 14px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+#editor h1{font-size:1.3rem;margin:0 0 8px}
+#editor h2{font-size:1rem;margin:16px 0 0}
 ul.rows{list-style:none;margin:0;padding:0}
 .rows li{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--line)}
 .rows i{width:14px;height:14px;border-radius:4px;background:var(--c);flex:none}

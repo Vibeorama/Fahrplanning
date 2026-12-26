@@ -21,7 +21,7 @@ The schedule loads live from `api.events.ccc.de`.
 
 **Add to calendar** on an opened talk in Plan downloads it as an `.ics` file. It's a copy and doesn't follow later changes.
 
-Each talk has one priority and any number of **tags**. **Edit** in Plan adds your own tags and removes tags or priorities you don't use. Removed ones can be brought back with their talks. Maybe and No (the swipes) stay.
+Each talk has one priority and any number of **tags**. The **cog** next to the tags opens the settings, where you add your own tags and remove tags or priorities you don't use. Removed ones can be brought back with their talks. Maybe and No (the swipes) stay.
 
 ## Offline and your data
 
