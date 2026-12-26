@@ -66,7 +66,8 @@ export function loadState() {
   }
   const { lists, tags, changed } = adoptWatchLater(stored, s.tags);
   if (changed && save('tags', tags)) save('lists', lists);
-  const history = load('history', []).map(([id, v]) => [id, v && !PRIORITIES.includes(v) ? 'maybe' : v]);
+  const saved = load('history', []);
+  const history = (Array.isArray(saved) ? saved : []).filter(Array.isArray).map(([id, v]) => [id, v && !PRIORITIES.includes(v) ? 'maybe' : v]);
   return { lists, choices: s.choices, tags, history };
 }
 

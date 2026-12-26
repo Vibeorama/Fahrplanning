@@ -114,3 +114,13 @@ dialog button{background:var(--bg)}
 .row .main{flex-basis:100%;background:var(--fg);color:var(--bg);font-weight:700}
 .link{overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 @media(prefers-reduced-motion:reduce){.card{transition:none!important}}
+/* phone held sideways: buttons next to the card */
+@media(max-height:480px) and (min-width:560px){
+header{display:flex;max-width:none}
+nav,#side{flex:none}
+#side{order:1}
+header select{flex:1 1 0}
+main{max-width:none}
+#sort{flex-direction:row}
+#actions{width:min(44%,340px);align-content:end;overflow-y:auto}
+}

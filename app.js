@@ -44,7 +44,12 @@ const isGerman = t => { const l = t.lang.toLowerCase().split(/[^a-z]+/).filter(B
 // Applies to sorting only, so German talks already picked stay in the plan.
 const kind = t => PRIORITIES[choices[t.id]] ? choices[t.id] : null;
 const queue = () => filtered().filter(t => !kind(t) && !(settings.hideGerman && isGerman(t)) && t.ts + t.mins * 6e4 > Date.now());
-const dayName = t => `Day ${t.day}, ${new Date(t.date + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`;
+const DATE = { weekday: 'short', day: 'numeric', month: 'short' };
+const dayName = t => `Day ${t.day}, ${new Date(t.date + 'T12:00').toLocaleDateString('en-GB', DATE)}`;
+// A Congress day runs past midnight, so an event at 00:30 on Day 1 is on the next date.
+const realDate = t => new Date(t.ts).toLocaleDateString('en-GB', { ...DATE, timeZone: 'Europe/Berlin' });
+const isLate = t => !dayName(t).endsWith(realDate(t));
+const when = t => isLate(t) ? `Day ${t.day}, night to ${realDate(t)}, ${t.start}` : `${dayName(t)}, ${t.start}`;
 const say = m => { $('status').textContent = m; };
 
 function choose(id, kind) {
@@ -75,7 +80,7 @@ function body(t) {
 }
 
 const where = t => [
-  el('div', { className: 'when', textContent: `${dayName(t)}, ${t.start}` }),
+  el('div', { className: 'when', textContent: when(t) }),
   el('div', { className: 'meta', textContent: t.room }), recLabel(t),
 ];
 // One button per priority, with the talk's current one highlighted.
@@ -118,7 +123,7 @@ function openShare(t) {
   };
   // Only the event goes into the link, never your lists or choices.
   const send = async () => {
-    try { await navigator.share({ title: t.title, text: `${t.title}\n${dayName(t)}, ${t.start}, ${t.room}`, url }); }
+    try { await navigator.share({ title: t.title, text: `${t.title}\n${when(t)}, ${t.room}`, url }); }
     catch (e) { if (e.name !== 'AbortError') copy(); }
   };
   const code = el('div', { className: 'qr', role: 'img', ariaLabel: `QR code for ${t.title}` });
@@ -126,7 +131,7 @@ function openShare(t) {
   // saved yet, and the app itself has to start offline regardless.
   import('./qr.js').then(m => code.append(m.qrSvg(url)), () => { code.remove(); note.textContent = 'The QR code needs a connection this once. The link works.'; });
   $('dialog').replaceChildren(
-    el('h2', { textContent: t.title }), el('p', { className: 'meta', textContent: `${dayName(t)}, ${t.start}, ${t.room}` }),
+    el('h2', { textContent: t.title }), el('p', { className: 'meta', textContent: `${when(t)}, ${t.room}` }),
     code,
     el('div', { className: 'row' }, navigator.share && el('button', { className: 'main', textContent: 'Share link', onclick: send }),
       el('button', { textContent: 'Copy link', onclick: copy }), closeButton()), note);
@@ -318,7 +323,7 @@ function drawPlan() {
     const d = el('details', { className: k === 'maybe' && clash.length ? 'beaten' : '', open: open.includes(t.id) },
       el('summary', {}, el('i'), el('b', { textContent: t.start }),
         el('span', {}, el('strong', { textContent: t.title }),
-          el('div', { className: 'meta', textContent: `${t.room} · ${t.mins} min · ${PRIORITIES[k][0]}` }), recLabel(t),
+          el('div', { className: 'meta', textContent: `${isLate(t) ? `Night to ${realDate(t)} · ` : ''}${t.room} · ${t.mins} min · ${PRIORITIES[k][0]}` }), recLabel(t),
           ...tagsOf(t).map(n => { const s = el('span', { className: `rec label ${n === 'fun' ? 'fun' : ''}`, textContent: TAGS[n][0] }); s.style.setProperty('--c', TAGS[n][1]); return s; }),
           clash.length && el('span', { className: 'clash', textContent: `Overlaps ${clash.map(o => o.title).join(', ')}` }),
           ...next.map(o => o.room === t.room
@@ -483,7 +488,10 @@ document.addEventListener('keydown', e => {
 });
 
 setGerman(settings.hideGerman); filters(); show('sort');
-addEventListener('hashchange', readLink);
+addEventListener('hashchange', () => {
+  readLink();
+  if (wanted) refresh().then(() => openWanted(true)); // may be newer than what's loaded
+});
 readLink();
 refresh().then(() => openWanted(true));
 

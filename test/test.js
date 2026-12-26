@@ -86,6 +86,9 @@ await p.click('#tab-sort');await p.click('#tagbar .cog');assert(await p.isVisibl
 // a priority removed in an older version is back, with its talks
 await p.evaluate(()=>{localStorage.clear();localStorage['fahrplanning.choices']='{"g1":"prio","g3":"yes"}';localStorage['fahrplanning.lists']='{"custom":[],"removed":["prio","yes"]}'});
 await p.reload();await p.waitForSelector('.card');assert.equal(await p.locator('#lists button').count(),2);await p.click('#tab-plan');assert.equal(await rows(),2);
+// damaged undo history must not stop the app; an unknown event link explains itself in an open app too
+for(const h of ['{}','[null,5]']){await p.evaluate(h=>{localStorage['fahrplanning.history']=h},h);await p.reload();await p.waitForSelector('.card')}
+await p.evaluate(()=>{location.hash='#event=gone'});await p.waitForSelector('#dialog[open]');assert.match(await p.textContent('#dialog h2'),/not found/);await p.click('#dialog >> text=Close');
 // upgrade from lists: Pure fun and own lists become Maybe plus a tag; removed ones stay unsorted; nothing is lost
 const oldC={g1:'fun',g2:'cabc1',g3:'yes',g4:'cgone1',g5:'no',gone:'fun'},oldL={custom:[{id:'cabc1',name:'Mum',color:'#5fd6e0'},{id:'cgone1',name:'Old',color:'#ff8fcf'}],removed:['cgone1']};
 const newC={g1:'maybe',g2:'maybe',g3:'yes',g5:'no',gone:'maybe'},newT={g1:['fun'],g2:['cabc1'],g4:['cgone1'],gone:['fun']};
