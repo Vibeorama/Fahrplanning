@@ -99,5 +99,10 @@ await n.click('dialog .set >> text=Pure fun');assert.equal(await n.textContent('
 await n.click('dialog >> text=Close');await n.evaluate(()=>{location.hash='#event=g4'});await n.waitForSelector('dialog[open]');assert.equal(await n.textContent('dialog h2'),'Talk number 4');
 await n.goto('about:blank');await n.goto(B+'#event=nope%3Cimg%3E');await n.waitForSelector('dialog[open]');assert.equal(await n.textContent('dialog h2'),'Event not found');
 
+// main talks: a track is not enough (DJ sets have one), it must be in a lecture hall
+await plan({});await p.click('#tab-sort');await p.click('#german');await left(5);
+f2.schedule.conference.rooms=[{name:'One',type:'lecturehall'},{name:'Zero',type:'stage'}];all[2].track='DJ-Set';
+await p.reload();await left(3+(all[4].room==='One'));await p.selectOption('#track','other');await left(2-(all[4].room==='One'));await p.selectOption('#track','t:DJ-Set');await left(1);
+
 assert.deepEqual(errs.filter(e=>!e.includes('ERR_FAILED')),[]); // the API stays blocked on purpose
 console.log('PASS');await b.close();s.close()})().catch(e=>{console.error(e);process.exit(1)});

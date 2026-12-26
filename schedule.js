@@ -23,6 +23,8 @@ export function parse(json) {
   if (!Array.isArray(conf?.days)) throw new Error('Not a Fahrplan schedule.json');
   const talks = [];
   const rooms = new Map((conf.rooms || []).map(r => [r.name, r]));
+  // Main talks have a track and are in a lecture hall. A track alone isn't enough: DJ sets have one too.
+  const halls = new Set((conf.rooms || []).filter(r => r.type === 'lecturehall').map(r => r.name));
   conf.days.forEach((day, i) => {
     for (const [room, events] of Object.entries(day.rooms || {})) for (const e of events) {
       const abstract = text(e.abstract), description = text(e.description);
@@ -33,6 +35,7 @@ export function parse(json) {
         room: e.room || room, title: text(e.title), subtitle: text(e.subtitle),
         track: (typeof e.track === 'object' ? e.track?.name || e.track?.en : e.track) || '',
         type: e.type || '', lang: e.language || '', rec: recording(e, rooms.get(e.room || room)),
+        main: !!e.track && (!halls.size || halls.has(e.room || room)),
         people: (e.persons || []).map(p => p.public_name || p.name || p.full_public_name).filter(Boolean).join(', '),
         abstract, description: description === abstract ? '' : description,
         url: /^https?:/.test(url) ? url : '',

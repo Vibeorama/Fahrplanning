@@ -38,8 +38,8 @@ function el(tag, props = {}, ...kids) {
   n.append(...kids.filter(Boolean));
   return n;
 }
-// Only the curated main programme has tracks; workshops and assembly events have none.
-const inTrack = (t, v) => !v || (v === 'main' ? !!t.track : v === 'other' ? !t.track : t.track === v.slice(2));
+const isMain = t => t.main ?? !!t.track; // schedules saved by older versions lack it
+const inTrack = (t, v) => !v || (v === 'main' ? isMain(t) : v === 'other' ? !isMain(t) : t.track === v.slice(2));
 const filtered = () => (data?.talks || []).filter(t =>
   (!$('day').value || t.date === $('day').value) && inTrack(t, $('track').value) &&
   (!$('rec').value || rec(t) === $('rec').value));
@@ -362,7 +362,7 @@ function filters() {
   fill($('day'), 'All days', [...new Map(ts.map(t => [t.date, dayName(t)]))]);
   const tracks = [...new Set(ts.map(t => t.track).filter(Boolean))].sort();
   const first = !$('track').dataset.ready;
-  fill($('track'), 'Everything', tracks.length ? [['main', 'Main talks'], ['other', 'Workshops & community'], ...tracks.map(t => ['t:' + t, t])] : []);
+  fill($('track'), 'Everything', tracks.length ? [['main', 'Main talks'], ['other', 'Workshops, music & more'], ...tracks.map(t => ['t:' + t, t])] : []);
   if (first && tracks.length) { $('track').value = 'main'; $('track').dataset.ready = 1; }
 }
 async function use(d) {
