@@ -3,7 +3,8 @@
 // if every one arrived, so versions never mix. New app files must be added to SHELL.
 // Choices and the schedule are stored elsewhere (store.js); never delete those here.
 const CACHE = 'fahrplanning-app';
-const SHELL = ['./', 'style.css', 'app.js', 'schedule.js', 'store.js', 'qr.js', 'manifest.webmanifest', 'icon.svg'];
+const SHELL = ['./', 'style.css', 'app.js', 'schedule.js', 'store.js', 'qr.js', 'manifest.webmanifest', 'icon.svg',
+  'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 async function update() {
   const fresh = await Promise.all(SHELL.map(async f => {

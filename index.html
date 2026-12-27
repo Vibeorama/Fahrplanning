@@ -5,8 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101312">
 <title>Fahrplanning</title>
+<!-- Link previews. No og:url: some apps would then link there and lose the #event part. -->
+<meta name="description" content="Swipe through the 40C3 Fahrplan and build your own plan. Works offline, no account.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fahrplanning">
+<meta property="og:description" content="Swipe through the 40C3 Fahrplan and build your own plan. Works offline, no account.">
+<meta property="og:image" content="https://vibeorama.github.io/Fahrplanning/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -80,6 +90,8 @@
   <h2>Changelog</h2>
   <p class="meta">Newest first.</p>
   <ul>
+    <li>New logo, also for the home screen.</li>
+    <li>Copy link includes the talk's title, time and room, and links to the app show a preview.</li>
     <li>Smaller buttons, so more fits on small phones.</li>
     <li>Plan hides talks that are over, with a button to show them.</li>
     <li>Tap a room to see its whole day, and add the talk before yours as a 💺 Seat warmer.</li>
