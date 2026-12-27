@@ -329,10 +329,13 @@ function setGerman(hide) {
 const CHANGE_MINS = 15; // less than this between rooms gets a warning
 const STAY_MINS = 22; // less than this in the same room gets "Stay in room"
 
-let overCount = 0; // picks that were over when the plan was last drawn
-const countOver = () => (data?.talks || []).filter(t => kind(t) && isOver(t)).length;
+let progress = ''; // how many picks had started and ended when the plan was last drawn
+const getProgress = () => { const p = (data?.talks || []).filter(kind); return `${p.filter(t => t.ts <= Date.now()).length} ${p.filter(isOver).length}`; };
+const berlin = o => new Date(Date.now()).toLocaleString('sv-SE', { ...o, timeZone: 'Europe/Berlin' });
+const clock = () => berlin({ hour: '2-digit', minute: '2-digit' });
+const nowLine = () => el('div', { id: 'now', role: 'note', ariaLabel: 'Current time' }, el('b', { textContent: clock() }));
 function drawPlan() {
-  overCount = countOver();
+  progress = getProgress();
   const inPlan = filtered(), all = inPlan.filter(t => showPast || !isOver(t));
   $('left').textContent = data ? `${queue().length} left` : '';
   const tagged = t => !onlyTags.size || tagsOf(t).some(k => onlyTags.has(k));
@@ -361,11 +364,18 @@ function drawPlan() {
   const out = [];
   const past = inPlan.filter(t => isOver(t) && kind(t) && !hidden.has(kind(t)) && tagged(t)).length;
   if (past) out.push(el('button', { id: 'past', textContent: `${showPast ? 'Hide' : 'Show'} ${past} past ${past === 1 ? 'talk' : 'talks'}`, onclick: () => { showPast = !showPast; drawPlan(); } }));
-  let date;
+  // With past talks shown, a line marks now: after everything that has started.
+  let date, line = showPast && past > 0, running = false;
+  const today = berlin({ dateStyle: 'short' });
   for (const t of all) {
     const k = kind(t);
     if (!k || hidden.has(k) || !tagged(t)) continue;
-    if (t.date !== date) { date = t.date; out.push(el('h2', { textContent: dayName(t) })); }
+    const here = line && t.ts > Date.now(), newDay = t.date !== date;
+    if (here) line = false;
+    if (here && !(newDay && t.date <= today)) out.push(nowLine());
+    if (newDay) { date = t.date; out.push(el('h2', { textContent: dayName(t) })); }
+    if (here && newDay && t.date <= today) out.push(nowLine()); // that day has begun
+    running ||= !isOver(t);
     const rivals = k === 'no' ? [] : firm;
     const clash = rivals.filter(o => overlaps(o, t) && (isOver(t) || !isOver(o)));
     // Highest pri and Yes talks starting soon after this one ends.
@@ -392,14 +402,19 @@ function drawPlan() {
     d.dataset.id = t.id;
     out.push(d);
   }
+  if (line && running) out.push(nowLine()); // nothing left to start
   if (!date) out.push(el('p', { className: 'meta', textContent: data ? past ? 'Everything here is over.' : onlyTags.size ? 'No talks with this tag in the lists shown.' : 'Nothing here yet. Sort some talks first.' : 'Load a Fahrplan below.' }));
   $('list').replaceChildren(...out);
 }
 
-// Drop talks from the plan as they end, but not while someone is reading one.
-const dropEnded = () => { if (view === 'plan' && !document.hidden && !document.querySelector('#list details[open]') && countOver() !== overCount) drawPlan(); };
-setInterval(dropEnded, 30000);
-document.addEventListener('visibilitychange', dropEnded);
+// Drop talks from the plan as they end and move the line for now, but not while someone is reading one.
+const keepUp = () => {
+  if (view !== 'plan' || document.hidden) return;
+  if (getProgress() !== progress && !document.querySelector('#list details[open]')) drawPlan();
+  else if ($('now')) $('now').firstChild.textContent = clock();
+};
+setInterval(keepUp, 30000);
+document.addEventListener('visibilitychange', keepUp);
 
 /* ---------- editing tags ---------- */
 // Drawn, because the ⚙ character differs a lot between phones.

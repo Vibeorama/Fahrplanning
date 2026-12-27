@@ -130,7 +130,11 @@ await p.click('#tab-sort');const g1=await p.getAttribute('.card:not(.next)','dat
 await plan({g1:'yes',g2:'maybe',g3:'prio'});const at=async x=>{await p.evaluate(x=>{window.now=`2026-12-27T${x}:00+01:00`;document.dispatchEvent(new Event('visibilitychange'))},x);return p.locator('#list strong').allTextContents()},N=n=>n.map(x=>'Talk number '+x);
 assert.deepEqual(await at('11:59'),N([1,2,3]));assert.equal(await p.locator('#past').count(),0);assert.equal(await p.locator('.beaten').count(),1);
 assert.deepEqual(await at('12:00'),N([2,3]));assert.equal(await p.locator('.beaten,.clash').count(),0);assert.match(await p.textContent('#chips'),/Highest pri 0/); // its rival is over
-await p.click('#past >> text=Show 1 past talk');assert.deepEqual(await p.locator('#list strong').allTextContents(),N([1,2,3]));await p.click('#past >> text=Hide 1 past talk');
+await p.click('#past >> text=Show 1 past talk');assert.deepEqual(await p.locator('#list strong').allTextContents(),N([1,2,3]));
+// the line for now sits between what has started and what hasn't, moves along, and is only there with past talks
+const seq=()=>p.locator('#list strong,#now b').allTextContents();assert.deepEqual(await seq(),[...N([1,2]),'12:00',...N([3])]);await at('12:07');assert.deepEqual(await seq(),[...N([1,2]),'12:07',...N([3])]);
+await at('13:00');assert.deepEqual(await seq(),[...N([1,2,3]),'13:00']);await at('14:00');assert.deepEqual(await seq(),N([1,2,3]));await at('12:00');await p.click('#past >> text=Hide 1 past talk');assert.equal(await p.locator('#now').count(),0);
+
 await p.click('#list summary >> nth=1');assert.deepEqual(await at('14:00'),N([2,3]),'nothing vanishes while reading');await p.click('#list summary >> nth=1');assert.deepEqual(await at('14:00'),[]);assert.match(await p.textContent('#list'),/Show 3 past talks.*is over/);assert.deepEqual(await ch(),{g1:'yes',g2:'maybe',g3:'prio'});
 
 // sharing: QR and link carry only the event; the link opens it for someone new

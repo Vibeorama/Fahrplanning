@@ -127,6 +127,12 @@ dialog h3{font-size:1rem;margin:20px 0 6px;overflow-wrap:anywhere}
 .day button+button{border-top:1px solid var(--line)}
 .day .here{background:var(--line)}
 .day span{min-width:0;overflow-wrap:anywhere}.day .meta{display:block}
+/* the current time, between what has started and what hasn't: the prompt line from the logo */
+#now{display:flex;align-items:center;margin:6px 0;color:var(--go);font-size:.84rem;font-variant-numeric:tabular-nums}
+#now::before{content:'';flex:none;width:11px;height:18px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 18'%3E%3Cpath d='M1.300 1.800L8.700 9l-7.400 7.200' fill='none' stroke='%233ddc84' stroke-width='3.600'/%3E%3C/svg%3E")}
+#now::after{content:'';flex:1;height:2.400px;margin-left:-1px;background:var(--go)}
+#now b{order:1;margin-left:10px}
+#now+details{border-top-color:transparent}
 /* compact controls, sized for small phones such as the iPhone SE */
 header{gap:6px;padding:8px 16px}
 nav button,#german,header select{min-height:38px}
