@@ -15,10 +15,10 @@ Unofficial, not made by the CCC.
 | Undo | button | u |
 | Tag Pure fun | button | f |
 
-- **Plan:** picks by time, with warnings for overlaps and for room changes under 15 minutes between Yes and Highest pri talks. Overlapped Maybes are greyed out.
-- **Tags:** any number per talk. Add, remove and bring back tags in ⚙. The four priorities are fixed.
-- **Filters:** day, track, recording, German-only talks. **Tech & privacy (beta)** guesses from words in the text, so expect misses.
-- **Share:** QR code or link to one event, never your choices.
+- **Plan:** picks by time, with warnings for overlaps and for room changes under 15 minutes between Yes and Highest pri talks. **Stay in room** means the next one is in the same room. Overlapped Maybes are greyed out.
+- **Tags:** any number per talk. Add, remove and bring back tags in ⚙, and filter the plan by them. The four priorities are fixed.
+- **Filters:** day, track, recording, German-only talks. By default you see main talks only, with German-only ones hidden. **Tech & privacy (beta)** guesses from words in the text, so expect misses.
+- **Share:** QR code or link that opens one event in any browser, never your choices.
 - **Calendar:** downloads an `.ics` copy that doesn't follow later changes.
 
 ## Data
