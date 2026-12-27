@@ -35,3 +35,7 @@ Unofficial, not made by the CCC.
 ## Development
 
 No build step. Run `python3 -m http.server` and open http://localhost:8000. Test with `node test/test.js` (needs Playwright).
+
+## License
+
+[MIT](LICENSE). Fork away.
