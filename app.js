@@ -23,6 +23,7 @@ let data = await readSchedule();
 let settings = { hideGerman: true, ...load('settings', {}) };
 let hidden = new Set(['no']); // priorities switched off in the plan
 let onlyTags = new Set(); // if any, the plan shows only talks with one of these
+let showPast = false; // talks that are over are left out of the plan
 let view = 'sort';
 
 const REC = { yes: 'Recorded', no: 'Not recorded', unknown: 'Recording unknown' };
@@ -43,7 +44,8 @@ const filtered = () => (data?.talks || []).filter(t =>
 const isGerman = t => { const l = t.lang.toLowerCase().split(/[^a-z]+/).filter(Boolean); return l.length > 0 && l.every(x => ['de', 'gsw'].includes(x)); };
 // Applies to sorting only, so German talks already picked stay in the plan.
 const kind = t => PRIORITIES[choices[t.id]] ? choices[t.id] : null;
-const queue = () => filtered().filter(t => !kind(t) && !(settings.hideGerman && isGerman(t)) && t.ts + t.mins * 6e4 > Date.now());
+const isOver = t => t.ts + t.mins * 6e4 <= Date.now(); // a running talk isn't over
+const queue = () => filtered().filter(t => !kind(t) && !(settings.hideGerman && isGerman(t)) && !isOver(t));
 const DATE = { weekday: 'short', day: 'numeric', month: 'short' };
 const dayName = t => `Day ${t.day}, ${new Date(t.date + 'T12:00').toLocaleDateString('en-GB', DATE)}`;
 // A Congress day runs past midnight, so an event at 00:30 on Day 1 is on the next date.
@@ -327,8 +329,11 @@ function setGerman(hide) {
 const CHANGE_MINS = 15; // less than this between rooms gets a warning
 const STAY_MINS = 22; // less than this in the same room gets "Stay in room"
 
+let overCount = 0; // picks that were over when the plan was last drawn
+const countOver = () => (data?.talks || []).filter(t => kind(t) && isOver(t)).length;
 function drawPlan() {
-  const all = filtered();
+  overCount = countOver();
+  const inPlan = filtered(), all = inPlan.filter(t => showPast || !isOver(t));
   $('left').textContent = data ? `${queue().length} left` : '';
   const tagged = t => !onlyTags.size || tagsOf(t).some(k => onlyTags.has(k));
   $('chips').replaceChildren(...Object.entries(PRIORITIES).map(([k, [name, color]]) => {
@@ -340,6 +345,7 @@ function drawPlan() {
     return b;
   }));
   const sorted = all.filter(t => kind(t) && !hidden.has(kind(t)));
+  const scrolled = $('tag-chips').scrollLeft;
   $('tag-chips').replaceChildren(...Object.entries(TAGS).map(([k, [name, color]]) => {
     const b = el('button', { className: 'tag', textContent: `${name} ${sorted.filter(t => tagsOf(t).includes(k)).length}`, onclick: () => {
       onlyTags.has(k) ? onlyTags.delete(k) : onlyTags.add(k); drawPlan();
@@ -349,16 +355,19 @@ function drawPlan() {
     return b;
   }));
   $('tag-chips').append(cog());
+  $('tag-chips').scrollLeft = scrolled;
   const open = [...document.querySelectorAll('#list details[open]')].map(d => d.dataset.id);
   const firm = firmTalks();
   const out = [];
+  const past = inPlan.filter(t => isOver(t) && kind(t) && !hidden.has(kind(t)) && tagged(t)).length;
+  if (past) out.push(el('button', { id: 'past', textContent: `${showPast ? 'Hide' : 'Show'} ${past} past ${past === 1 ? 'talk' : 'talks'}`, onclick: () => { showPast = !showPast; drawPlan(); } }));
   let date;
   for (const t of all) {
     const k = kind(t);
     if (!k || hidden.has(k) || !tagged(t)) continue;
     if (t.date !== date) { date = t.date; out.push(el('h2', { textContent: dayName(t) })); }
     const rivals = k === 'no' ? [] : firm;
-    const clash = rivals.filter(o => overlaps(o, t));
+    const clash = rivals.filter(o => overlaps(o, t) && (isOver(t) || !isOver(o)));
     // Highest pri and Yes talks starting soon after this one ends.
     const gap = o => Math.round((o.ts - t.ts) / 6e4) - t.mins;
     const next = firm.includes(t) ? firm.filter(o => o !== t && gap(o) >= 0 && gap(o) < (o.room === t.room ? STAY_MINS : CHANGE_MINS)) : [];
@@ -383,12 +392,19 @@ function drawPlan() {
     d.dataset.id = t.id;
     out.push(d);
   }
-  if (!out.length) out.push(el('p', { className: 'meta', textContent: data ? onlyTags.size ? 'No talks with this tag in the lists shown.' : 'Nothing here yet. Sort some talks first.' : 'Load a Fahrplan below.' }));
+  if (!date) out.push(el('p', { className: 'meta', textContent: data ? past ? 'Everything here is over.' : onlyTags.size ? 'No talks with this tag in the lists shown.' : 'Nothing here yet. Sort some talks first.' : 'Load a Fahrplan below.' }));
   $('list').replaceChildren(...out);
 }
 
+// Drop talks from the plan as they end, but not while someone is reading one.
+const dropEnded = () => { if (view === 'plan' && !document.hidden && !document.querySelector('#list details[open]') && countOver() !== overCount) drawPlan(); };
+setInterval(dropEnded, 30000);
+document.addEventListener('visibilitychange', dropEnded);
+
 /* ---------- editing tags ---------- */
-const cog = () => el('button', { className: 'cog', textContent: '⚙\uFE0E', ariaLabel: 'Settings', title: 'Settings', onclick: openSettings });
+// Drawn, because the ⚙ character differs a lot between phones.
+const COG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10 2h4l.5 2.6 1.7.7 2.2-1.5 2.8 2.8-1.5 2.2.7 1.7L23 11v3l-2.6.5-.7 1.7 1.5 2.2-2.8 2.8-2.2-1.5-1.7.7L14 23h-4l-.5-2.6-1.7-.7-2.2 1.5-2.8-2.8 1.5-2.2-.7-1.7L1 14v-3l2.6-.5.7-1.7-1.5-2.2 2.8-2.8 2.2 1.5 1.7-.7zM12 8.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>`;
+const cog = () => el('button', { className: 'cog', innerHTML: COG, ariaLabel: 'Settings', title: 'Settings', onclick: openSettings });
 function openSettings() { drawEditor(); $('editor').showModal(); $('editor').focus(); }
 const listSay = m => { $('list-status').textContent = m; };
 function saveLists(message) {

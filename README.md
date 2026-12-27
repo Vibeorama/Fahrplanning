@@ -15,7 +15,7 @@ Unofficial, not made by the CCC.
 | Undo | button | u |
 | Tag Pure fun | button | f |
 
-- **Plan:** picks by time, with warnings for overlaps and for room changes under 15 minutes between Yes and Highest pri talks. **Stay in room** means the next one is in the same room, less than 22 minutes later. Overlapped Maybes are greyed out.
+- **Plan:** picks by time, with warnings for overlaps and for room changes under 15 minutes between Yes and Highest pri talks. **Stay in room** means the next one is in the same room, less than 22 minutes later. Overlapped Maybes are greyed out. Talks that are over are hidden until you tap **Show past talks**.
 - **Tags:** any number per talk. Add, remove and bring back tags in ⚙, and filter the plan by them. The four priorities are fixed.
 - **Seat warmer:** tap a talk's room to see that room's day and add the talk before it, so you already have a seat.
 - **Filters:** day, track, recording, German-only talks. By default you see main talks only, with German-only ones hidden. **Tech & privacy (beta)** guesses from words in the text, so expect misses.

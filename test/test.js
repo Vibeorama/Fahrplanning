@@ -4,7 +4,7 @@ const ev=(i,d,h,room,dur='01:00')=>({guid:'g'+i,id:i,date:`2026-12-${d}T${h}:00+
 const fx=JSON.stringify({schedule:{version:'t',conference:{title:'Test',days:[{index:1,date:'2026-12-27',rooms:{One:[ev(1,27,'11:00'),ev(3,27,'13:00')],Zero:[ev(2,27,'11:30')]}},{index:2,date:'2026-12-28',rooms:{One:[ev(4,28,'11:00'),ev(5,28,'12:00')]}}]}}});
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
 const s=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p=='/')p='/index.html';if(!up)return q.socket.destroy();try{let b=fs.readFileSync(R+p);if(p=='/app.js')b=b+bump;r.setHeader('content-type',T[path.extname(p)]||'application/json');r.end(b)}catch{r.statusCode=404;r.end()}}).listen(8123);
-(async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:390,height:760},hasTouch:true,isMobile:true});await c.route('https://api.events.ccc.de/**',r=>r.fulfill({body:fx,headers:{'access-control-allow-origin':'*','content-type':'application/json'}}));await c.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-26T12:00:00Z')}); // before the test talks, which would otherwise count as over
+(async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:390,height:760},hasTouch:true,isMobile:true});await c.route('https://api.events.ccc.de/**',r=>r.fulfill({body:fx,headers:{'access-control-allow-origin':'*','content-type':'application/json'}}));await c.addInitScript(()=>{window.now='2026-12-26T12:00:00Z';Date.now=()=>Date.parse(window.now)}); // before the test talks, which would otherwise count as over
 const p=await c.newPage();p.setDefaultTimeout(8000);const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()=='error'&&errs.push(m.text()));p.on('dialog',d=>d.accept());
 await p.goto('http://localhost:8123/');await p.waitForSelector('.card');await p.waitForTimeout(400);
 
@@ -125,6 +125,13 @@ await p.click('#dialog .warm .main');assert.deepEqual(await ch(),{g5:'yes',g4:'p
 await p.click('#dialog .day button >> nth=0');assert.equal(await p.textContent('#dialog h2'),'Talk number 4');await p.click('#dialog .room');assert.match(await p.textContent('#dialog .warm'),/first one/);await p.click('#dialog >> text=Close');
 assert.deepEqual(await p.locator('.seat').allTextContents(),['Stay seated for Talk number 5, 12:15']);assert.equal(await p.locator('.stay').count(),0);
 await p.click('#tab-sort');const g1=await p.getAttribute('.card:not(.next)','data-id');await p.click('.card:not(.next) .room');assert(await p.isVisible('#dialog .day .here'));await p.click('#dialog >> text=Close');assert.equal(await p.getAttribute('.card:not(.next)','data-id'),g1);
+
+// plan: talks that are over are hidden, running ones stay, a button shows them (g1 11-12, g2 11:30-12:30, g3 13-14)
+await plan({g1:'yes',g2:'maybe',g3:'prio'});const at=async x=>{await p.evaluate(x=>{window.now=`2026-12-27T${x}:00+01:00`;document.dispatchEvent(new Event('visibilitychange'))},x);return p.locator('#list strong').allTextContents()},N=n=>n.map(x=>'Talk number '+x);
+assert.deepEqual(await at('11:59'),N([1,2,3]));assert.equal(await p.locator('#past').count(),0);assert.equal(await p.locator('.beaten').count(),1);
+assert.deepEqual(await at('12:00'),N([2,3]));assert.equal(await p.locator('.beaten,.clash').count(),0);assert.match(await p.textContent('#chips'),/Highest pri 0/); // its rival is over
+await p.click('#past >> text=Show 1 past talk');assert.deepEqual(await p.locator('#list strong').allTextContents(),N([1,2,3]));await p.click('#past >> text=Hide 1 past talk');
+await p.click('#list summary >> nth=1');assert.deepEqual(await at('14:00'),N([2,3]),'nothing vanishes while reading');await p.click('#list summary >> nth=1');assert.deepEqual(await at('14:00'),[]);assert.match(await p.textContent('#list'),/Show 3 past talks.*is over/);assert.deepEqual(await ch(),{g1:'yes',g2:'maybe',g3:'prio'});
 
 // sharing: QR and link carry only the event; the link opens it for someone new
 const B='http://localhost:8123/';

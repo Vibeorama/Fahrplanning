@@ -78,6 +78,7 @@ ul.rows{list-style:none;margin:0;padding:0}
 #new-list{flex:1;min-width:0;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px}
 #new-list::placeholder{color:var(--dim)}
 #list-status{margin:8px 0 0}#list-status:empty{display:none}
+#past{margin-top:16px;font-size:.92rem}
 #list h2{font-size:1.1rem;margin:24px 0 4px}
 details{border-top:1px solid var(--line)}
 summary{display:grid;grid-template-columns:4px 3.2rem 1fr;gap:12px;padding:12px 0;cursor:pointer;list-style:none}
@@ -126,6 +127,31 @@ dialog h3{font-size:1rem;margin:20px 0 6px;overflow-wrap:anywhere}
 .day button+button{border-top:1px solid var(--line)}
 .day .here{background:var(--line)}
 .day span{min-width:0;overflow-wrap:anywhere}.day .meta{display:block}
+/* compact controls, sized for small phones such as the iPhone SE */
+header{gap:6px;padding:8px 16px}
+nav button,#german,header select{min-height:38px}
+/* iPhones draw their own menus at another height unless told not to */
+header select{appearance:none;-webkit-appearance:none;padding:0 22px 0 10px;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239eaaa3' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 8px center/10px}
+#sort{gap:8px}
+#actions,#lists,#tagbar,#tags,#tag-chips,#chips{gap:6px}
+#actions button{min-height:42px}
+#actions #lists button{min-height:46px}
+#actions #tags button,#tagbar .cog,#tag-chips button,#chips button{min-height:36px;font-size:.84rem}
+#actions #tags button,#tag-chips .tag{padding:0 11px}
+#chips button{flex:1 1 auto;padding:0 6px;white-space:nowrap}
+/* tags scroll sideways in one row, the cog stays in reach */
+#tag-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-top:6px}
+#tag-chips button{flex:none}
+#tag-chips .cog{position:sticky;right:0;margin-left:auto;box-shadow:0 0 0 8px var(--bg)}
+#tags::-webkit-scrollbar,#tag-chips::-webkit-scrollbar{display:none}
+.cog{width:40px;display:grid;place-items:center}
+.cog svg{width:20px;height:20px;fill:currentColor}
+.scroll{padding:16px}
+.corner{gap:6px}
+.corner button{min-height:36px}
+.card h1{font-size:1.4rem;margin-top:10px}
+#past{margin-top:12px;min-height:36px;font-size:.84rem}
+#list h2{margin-top:16px}
 /* phone held sideways: buttons next to the card */
 @media(max-height:480px) and (min-width:560px){
 header{display:flex;max-width:none}
