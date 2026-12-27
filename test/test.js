@@ -4,7 +4,8 @@ const ev=(i,d,h,room,dur='01:00')=>({guid:'g'+i,id:i,date:`2026-12-${d}T${h}:00+
 const fx=JSON.stringify({schedule:{version:'t',conference:{title:'Test',days:[{index:1,date:'2026-12-27',rooms:{One:[ev(1,27,'11:00'),ev(3,27,'13:00')],Zero:[ev(2,27,'11:30')]}},{index:2,date:'2026-12-28',rooms:{One:[ev(4,28,'11:00'),ev(5,28,'12:00')]}}]}}});
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
 const s=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p=='/')p='/index.html';if(!up)return q.socket.destroy();try{let b=fs.readFileSync(R+p);if(p=='/app.js')b=b+bump;r.setHeader('content-type',T[path.extname(p)]||'application/json');r.end(b)}catch{r.statusCode=404;r.end()}}).listen(8123);
-(async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:390,height:760},hasTouch:true,isMobile:true});await c.route('https://api.events.ccc.de/**',r=>r.fulfill({body:fx,headers:{'access-control-allow-origin':'*','content-type':'application/json'}}));const p=await c.newPage();p.setDefaultTimeout(8000);const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()=='error'&&errs.push(m.text()));p.on('dialog',d=>d.accept());
+(async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:390,height:760},hasTouch:true,isMobile:true});await c.route('https://api.events.ccc.de/**',r=>r.fulfill({body:fx,headers:{'access-control-allow-origin':'*','content-type':'application/json'}}));await c.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-26T12:00:00Z')}); // before the test talks, which would otherwise count as over
+const p=await c.newPage();p.setDefaultTimeout(8000);const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()=='error'&&errs.push(m.text()));p.on('dialog',d=>d.accept());
 await p.goto('http://localhost:8123/');await p.waitForSelector('.card');await p.waitForTimeout(400);
 
 const tg=()=>p.evaluate(()=>JSON.parse(localStorage['fahrplanning.tags']||'{}'));
@@ -68,7 +69,7 @@ await p.click('#tab-plan');const rows=()=>p.locator('#list details').count();ass
 await p.click('#tag-chips >> text=Pure fun 1');assert.equal(await rows(),1);
 await p.click('#list summary');await p.click('#list .set '+'>> text=Bring Mum');assert(await p.isVisible('#list details[open]'),'stays open');await p.click('#list .set '+'>> text=Bring Mum');await p.click('#tag-chips >> text=Pure fun 1');assert.equal(await rows(),2);
 const [dl2]=await Promise.all([p.waitForEvent('download'),p.evaluate(()=>{navigator.canShare=()=>false;document.querySelector('#backup').click()})]);const saved2=fs.readFileSync(await dl2.path());
-await p.click('#tag-chips .cog');for(const n of ['<b>Bring Mum</b>','💃 Pure fun','Watch later'])await p.getByRole('button',{name:'Remove '+n,exact:true}).click();
+await p.click('#tag-chips .cog');for(const n of ['<b>Bring Mum</b>','💃 Pure fun','Watch later','💺 Seat warmer'])await p.getByRole('button',{name:'Remove '+n,exact:true}).click();
 assert.equal(await rows(),2);assert.equal(await p.locator('#list .label').count(),0);await p.reload();await left(3);assert.equal(await p.locator('#tags button').count(),0);
 assert.deepEqual(await ch(),{g1:'yes',g2:'prio'});assert.equal((await tg()).g1.length,2);await p.keyboard.press('f');await left(3);assert.equal((await tg()).g1.length,2);
 await p.click('#tab-plan');await p.click('#tag-chips .cog');await p.getByRole('button',{name:'Bring back <b>Bring Mum</b>'}).click();await add('pure fun');await left(3);assert.equal(await p.locator('#list .label').count(),2);
@@ -77,6 +78,8 @@ await restore(saved2,2);assert.equal(await p.locator('#list .label').count(),2);
 await p.click('#tag-chips .cog');for(let i=0;i<8;i++)await add('Extra tag number '+i);assert.match(await st(),/maximum/);
 await p.click('#close-editor');await p.click('#tab-sort');assert.equal(await p.locator('#tags button').count(),8);assert((await p.locator('#deck').boundingBox()).height>250,'card keeps room');
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
+// same for Seat warmer
+await p.evaluate(()=>{localStorage.clear();localStorage['fahrplanning.lists']='{"custom":[{"id":"cs1","name":"Seat-warmer","color":"#5fd6e0"}],"removed":[]}';localStorage['fahrplanning.tags']='{"g1":["cs1"]}'});await p.reload();await p.waitForSelector('.card');assert.deepEqual(await tg(),{g1:['seat']});assert.deepEqual(await L(),{custom:[],removed:[]});
 // someone's own Watch later turns into the standard one, on load and from a backup; a removed one stays removed
 const wl=(rm=[])=>({custom:[{id:'cwl1',name:'watch Later',color:'#5fd6e0'},{id:'cx1',name:'X',color:'#ff8fcf'}],removed:rm}),wt={g1:['cwl1','cx1'],g2:['later','cwl1']},wn={g1:['later','cx1'],g2:['later']};
 for(const rm of [[],['cwl1']]){await p.evaluate(([l,t])=>{localStorage.clear();localStorage['fahrplanning.lists']=JSON.stringify(l);localStorage['fahrplanning.tags']=JSON.stringify(t)},[wl(rm),wt]);
@@ -110,8 +113,16 @@ assert.deepEqual(await plan({g1:'maybe',g2:'maybe'}),[]);assert.deepEqual(await 
 const change=async(room,start,c)=>{Object.assign(all[4],{room,start,date:`2026-12-28T${start}:00+01:00`});await plan(c);await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('updated'));return p.locator('.tight,.stay').allTextContents()};
 const both={g4:'yes',g5:'yes'};
 assert.deepEqual(await change('Two','12:14',both),['⚠ Only 14 min to get to Two for Talk number 5']);
-assert.deepEqual(await change('Two','12:15',both),[]);assert.deepEqual(await change('One','12:05',both),['Stay in room']);
+assert.deepEqual(await change('Two','12:15',both),[]);assert.deepEqual(await change('One','12:05',both),['Stay in room']);assert.deepEqual(await change('One','12:21',both),['Stay in room']);assert.deepEqual(await change('One','12:22',both),[]);
 for(const c of [{g4:'yes',g5:'prio'},{g4:'prio',g5:'yes'},{g4:'prio',g5:'prio'}])assert.equal((await change('Two','12:05',c)).length,1);assert.deepEqual(await change('Two','12:05',{g4:'yes',g5:'maybe'}),[]);assert.deepEqual(await change('Two','11:55',both),[]);
+
+// room schedule: the talk before can be added as a seat warmer, from the plan and from a card
+await change('One','12:15',{g5:'yes',g4:'maybe'});await p.locator('#list details',{hasText:'number 5'}).locator('summary').click();await p.click('#list details[open] >> text=Room schedule');
+assert.deepEqual(await p.locator('#dialog .day strong').allTextContents(),['Talk number 4','Talk number 5']);assert.match(await p.textContent('#dialog .warm'),/number 4.*ends 15 min before/);
+await p.click('#dialog .warm .main');assert.deepEqual(await ch(),{g5:'yes',g4:'prio'});assert.deepEqual(await tg(),{g4:['seat']});assert(await p.locator('#dialog .warm .main').isDisabled());
+await p.click('#dialog .day button >> nth=0');assert.equal(await p.textContent('#dialog h2'),'Talk number 4');await p.click('#dialog .room');assert.match(await p.textContent('#dialog .warm'),/first one/);await p.click('#dialog >> text=Close');
+assert.deepEqual(await p.locator('.seat').allTextContents(),['Stay seated for Talk number 5, 12:15']);assert.equal(await p.locator('.stay').count(),0);
+await p.click('#tab-sort');const g1=await p.getAttribute('.card:not(.next)','data-id');await p.click('.card:not(.next) .room');assert(await p.isVisible('#dialog .day .here'));await p.click('#dialog >> text=Close');assert.equal(await p.getAttribute('.card:not(.next)','data-id'),g1);
 
 // sharing: QR and link carry only the event; the link opens it for someone new
 const B='http://localhost:8123/';

@@ -61,6 +61,8 @@ a{color:inherit}
 #plan,#readme{overflow-y:auto}
 #readme h2{font-size:1.1rem;margin:20px 0 4px}
 #readme p{margin:0 0 8px}
+#readme ul{margin:0 0 16px;padding-left:20px}
+#readme li{margin:0 0 6px}
 #readme .slop{padding:10px 14px;border:1px solid var(--maybe);border-radius:8px}
 #chips{display:flex;flex-wrap:wrap;gap:8px}
 #chips button{border-radius:22px;padding:0 12px}
@@ -114,6 +116,15 @@ dialog button{background:var(--bg)}
 .row .main{flex-basis:100%;background:var(--fg);color:var(--bg);font-weight:700}
 .link{overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 @media(prefers-reduced-motion:reduce){.card{transition:none!important}}
+.room{display:block;min-height:0;margin:-4px 0;padding:6px 12px 6px 0;border:0;background:none!important;color:var(--dim);font-size:.9rem;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.seat{display:block;margin-top:4px;color:#86d9c4;font-size:.9rem}
+dialog h3{font-size:1rem;margin:20px 0 6px;overflow-wrap:anywhere}
+.warm p{margin:2px 0}
+.warm .main{width:100%;margin-top:10px;background:var(--fg);color:var(--bg);font-weight:700}
+.day button{display:grid;grid-template-columns:3.2rem 1fr;width:100%;padding:10px;text-align:left;border:0;border-left:4px solid var(--c);border-radius:0;font-variant-numeric:tabular-nums}
+.day button+button{border-top:1px solid var(--line)}
+.day .here{background:var(--line)}
+.day span{min-width:0;overflow-wrap:anywhere}.day .meta{display:block}
 /* phone held sideways: buttons next to the card */
 @media(max-height:480px) and (min-width:560px){
 header{display:flex;max-width:none}

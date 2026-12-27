@@ -2,7 +2,7 @@
 //
 // COMPATIBILITY: people have real choices stored under these keys. Never rename a
 // key or change the shape (choices: { eventGuid: 'yes' | 'prio' | 'maybe' | 'no' },
-// tags: { eventGuid: ['fun' | 'later' | custom tag id] }) without
+// tags: { eventGuid: ['fun' | 'later' | 'seat' | custom tag id] }) without
 // migrating the old data here and adding a case to test/test.js.
 export const KEYS = { choices: 'fahrplanning.choices', history: 'fahrplanning.history', settings: 'fahrplanning.settings', lists: 'fahrplanning.lists', tags: 'fahrplanning.tags' };
 const LEGACY = { choices: 'choices', history: 'history' }; // first release, un-namespaced
@@ -37,22 +37,25 @@ export function splitTags(oldChoices, oldTags, removed) {
   }
   return { choices, tags, changed };
 }
-const isTag = v => typeof v === 'string' && /^(fun|later|c[a-z0-9]+)$/.test(v);
+const isTag = v => typeof v === 'string' && /^(fun|later|seat|c[a-z0-9]+)$/.test(v);
 export function cleanTags(d) {
   return Object.fromEntries(Object.entries(d && typeof d === 'object' ? d : {})
     .map(([id, v]) => [id, Array.isArray(v) ? v.filter(isTag) : []]).filter(([, v]) => v.length));
 }
-// Watch later became a standard tag. If someone had made their own, it turns into that one.
-export function adoptWatchLater(lists, tags) {
-  const own = lists.custom.filter(l => l.name.toLowerCase() === 'watch later').map(l => l.id);
-  if (!own.length) return { lists, tags, changed: false };
-  const removed = lists.removed.filter(k => !own.includes(k));
-  if (own.every(k => lists.removed.includes(k)) && !removed.includes('later')) removed.push('later');
-  return {
-    changed: true,
-    lists: { custom: lists.custom.filter(l => !own.includes(l.id)), removed },
-    tags: Object.fromEntries(Object.entries(tags).map(([id, v]) => [id, [...new Set(v.map(k => own.includes(k) ? 'later' : k))]])),
-  };
+// These became standard tags. If someone had made their own, it turns into the standard one.
+const STANDARD = { later: /^watch later$/i, seat: /^(💺 ?)?seat[ -]?warmer$/iu };
+export function adoptStandardTags(lists, tags) {
+  let changed = false;
+  for (const [std, name] of Object.entries(STANDARD)) {
+    const own = lists.custom.filter(l => name.test(l.name)).map(l => l.id);
+    if (!own.length) continue;
+    changed = true;
+    const removed = lists.removed.filter(k => !own.includes(k));
+    if (own.every(k => lists.removed.includes(k)) && !removed.includes(std)) removed.push(std);
+    lists = { custom: lists.custom.filter(l => !own.includes(l.id)), removed };
+    tags = Object.fromEntries(Object.entries(tags).map(([id, v]) => [id, [...new Set(v.map(k => own.includes(k) ? std : k))]]));
+  }
+  return { lists, tags, changed };
 }
 // Reads everything and upgrades it if needed. The old choices are kept once, just in case.
 export function loadState() {
@@ -64,7 +67,7 @@ export function loadState() {
     try { if (!localStorage.getItem(copy)) localStorage.setItem(copy, JSON.stringify(old)); } catch {}
     if (save('tags', s.tags)) save('choices', s.choices); // this order, so a failure loses nothing
   }
-  const { lists, tags, changed } = adoptWatchLater(stored, s.tags);
+  const { lists, tags, changed } = adoptStandardTags(stored, s.tags);
   if (changed && save('tags', tags)) save('lists', lists);
   const saved = load('history', []);
   const history = (Array.isArray(saved) ? saved : []).filter(Array.isArray).map(([id, v]) => [id, v && !PRIORITIES.includes(v) ? 'maybe' : v]);

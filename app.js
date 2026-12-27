@@ -1,5 +1,5 @@
 import { parse, fetchSchedule, group, isTech, calendarFile } from './schedule.js';
-import { load, save, loadState, readSchedule, writeSchedule, KEYS, exportChoices, importChoices, adoptWatchLater } from './store.js';
+import { load, save, loadState, readSchedule, writeSchedule, KEYS, exportChoices, importChoices, adoptStandardTags } from './store.js';
 
 const $ = id => document.getElementById(id);
 // A talk has one priority and any number of tags. Highest priority first. Keys are what's
@@ -15,7 +15,7 @@ let { lists, choices, tags, history } = loadState();
 // lists: { custom: [{ id, name, color }], removed: [id] }, choices: talk id -> priority,
 // tags: talk id -> [tag id], history: [talk id, previous priority]
 let TAGS; // tags in use: id -> [name, color]
-const allTags = () => ({ fun: ['💃 Pure fun', 'var(--fun)'], later: ['Watch later', '#8fb0ff'], ...Object.fromEntries(lists.custom.map(l => [l.id, [l.name, l.color]])) });
+const allTags = () => ({ fun: ['💃 Pure fun', 'var(--fun)'], later: ['Watch later', '#8fb0ff'], seat: ['💺 Seat warmer', '#86d9c4'], ...Object.fromEntries(lists.custom.map(l => [l.id, [l.name, l.color]])) });
 const useLists = () => { TAGS = Object.fromEntries(Object.entries(allTags()).filter(([k]) => !lists.removed.includes(k))); };
 useLists();
 
@@ -81,7 +81,7 @@ function body(t) {
 
 const where = t => [
   el('div', { className: 'when', textContent: when(t) }),
-  el('div', { className: 'meta', textContent: t.room }), recLabel(t),
+  el('button', { className: 'room', textContent: t.room, ariaLabel: `${t.room}: see what else is in this room`, onclick: () => openRoom(t) }), recLabel(t),
 ];
 // One button per priority, with the talk's current one highlighted.
 function listButtons(t, after) {
@@ -173,6 +173,47 @@ function showEvent(t) {
     el('div', { className: 'set' }, ...tagButtons(t, () => { draw(); showEvent(t); }), calendarButton(t)),
     ...body(t).filter(Boolean));
   openDialog();
+}
+
+/* ---------- one room's day, to find a talk to sit through for a seat ---------- */
+const overlaps = (a, b) => a !== b && a.ts < b.ts + b.mins * 6e4 && b.ts < a.ts + a.mins * 6e4;
+const firmTalks = () => (data?.talks || []).filter(t => ['yes', 'prio'].includes(kind(t)));
+const inRoom = t => data.talks.filter(o => o.room === t.room && o.date === t.date);
+// The last talk that is over when this one starts.
+const talkBefore = t => inRoom(t).filter(o => o !== t && o.ts + o.mins * 6e4 <= t.ts).sort((a, b) => a.ts + a.mins * 6e4 - b.ts - b.mins * 6e4).pop();
+// The talk a seat warmer is for: the next Yes or Highest pri in that room.
+const seatFor = t => tagsOf(t).includes('seat') && firmTalks().filter(o => o !== t && o.room === t.room && o.date === t.date && o.ts >= t.ts + t.mins * 6e4).sort((a, b) => a.ts - b.ts)[0];
+
+function warmSeat(t) {
+  if (lists.removed.includes('seat')) { lists.removed = lists.removed.filter(k => k !== 'seat'); save('lists', lists); useLists(); }
+  if (!tagsOf(t).includes('seat')) toggleTag(t, 'seat');
+  if (!['yes', 'prio'].includes(kind(t))) choose(t.id, 'prio');
+}
+function openRoom(t) {
+  const x = closeButton(), before = talkBefore(t), about = o => [o.start, `${o.mins} min`, o.lang, kind(o) && PRIORITIES[kind(o)][0]].filter(Boolean).join(' · ');
+  x.className = 'share';
+  const row = o => {
+    const b = el('button', { className: o === t ? 'here' : '', onclick: () => showEvent(o) },
+      el('b', { textContent: o.start }), el('span', {}, el('strong', { textContent: o.title }),
+        el('span', { className: 'meta', textContent: about(o).replace(`${o.start} · `, '') })));
+    b.style.setProperty('--c', kind(o) ? PRIORITIES[kind(o)][1] : 'transparent');
+    return b;
+  };
+  const warm = [];
+  if (before) {
+    const gap = Math.round((t.ts - before.ts) / 6e4) - before.mins, done = tagsOf(before).includes('seat') && ['yes', 'prio'].includes(kind(before));
+    const clash = firmTalks().filter(o => overlaps(o, before));
+    warm.push(el('strong', { textContent: before.title }),
+      el('p', { className: 'meta', textContent: `${about(before)} · ends ${gap} min before` }),
+      clash.length && el('p', { className: 'clash', textContent: `Overlaps ${clash.map(o => o.title).join(', ')}` }),
+      before.ts + before.mins * 6e4 < Date.now() ? el('p', { className: 'meta', textContent: 'Already over.' })
+        : el('button', { className: 'main', disabled: done, textContent: done ? '💺 Added as seat warmer' : '💺 Add as seat warmer', onclick: () => { warmSeat(before); draw(); openRoom(t); } }));
+  } else warm.push(el('p', { className: 'meta', textContent: 'Nothing. It is the first one in this room that day.' }));
+  $('dialog').replaceChildren(x, el('h2', { textContent: t.room }), el('div', { className: 'meta', textContent: dayName(t) }),
+    el('h3', { textContent: 'Talk before this one' }), el('div', { className: 'warm' }, ...warm),
+    el('h3', { textContent: 'All day in this room' }), el('div', { className: 'day' }, ...inRoom(t).map(row)));
+  openDialog();
+  $('dialog').scrollTop = 0;
 }
 
 /* ---------- sorting ---------- */
@@ -282,6 +323,7 @@ function setGerman(hide) {
 
 /* ---------- plan ---------- */
 const CHANGE_MINS = 15; // less than this between rooms gets a warning
+const STAY_MINS = 22; // less than this in the same room gets "Stay in room"
 
 function drawPlan() {
   const all = filtered();
@@ -306,8 +348,7 @@ function drawPlan() {
   }));
   $('tag-chips').append(cog());
   const open = [...document.querySelectorAll('#list details[open]')].map(d => d.dataset.id);
-  const picked = (...ks) => (data?.talks || []).filter(t => ks.includes(kind(t)));
-  const firm = picked('yes', 'prio');
+  const firm = firmTalks();
   const out = [];
   let date;
   for (const t of all) {
@@ -315,10 +356,11 @@ function drawPlan() {
     if (!k || hidden.has(k) || !tagged(t)) continue;
     if (t.date !== date) { date = t.date; out.push(el('h2', { textContent: dayName(t) })); }
     const rivals = k === 'no' ? [] : firm;
-    const clash = rivals.filter(o => o !== t && o.ts < t.ts + t.mins * 6e4 && t.ts < o.ts + o.mins * 6e4);
-    // Highest pri and Yes talks starting less than 15 minutes after this one ends.
+    const clash = rivals.filter(o => overlaps(o, t));
+    // Highest pri and Yes talks starting soon after this one ends.
     const gap = o => Math.round((o.ts - t.ts) / 6e4) - t.mins;
-    const next = firm.includes(t) ? firm.filter(o => o !== t && gap(o) >= 0 && gap(o) < CHANGE_MINS) : [];
+    const next = firm.includes(t) ? firm.filter(o => o !== t && gap(o) >= 0 && gap(o) < (o.room === t.room ? STAY_MINS : CHANGE_MINS)) : [];
+    const seat = seatFor(t);
     // A maybe that collides with something better is greyed out, not hidden.
     const d = el('details', { className: k === 'maybe' && clash.length ? 'beaten' : '', open: open.includes(t.id) },
       el('summary', {}, el('i'), el('b', { textContent: t.start }),
@@ -326,12 +368,14 @@ function drawPlan() {
           el('div', { className: 'meta', textContent: `${isLate(t) ? `Night to ${realDate(t)} · ` : ''}${t.room} · ${t.mins} min · ${PRIORITIES[k][0]}` }), recLabel(t),
           ...tagsOf(t).map(n => { const s = el('span', { className: `rec label ${n === 'fun' ? 'fun' : ''}`, textContent: TAGS[n][0] }); s.style.setProperty('--c', TAGS[n][1]); return s; }),
           clash.length && el('span', { className: 'clash', textContent: `Overlaps ${clash.map(o => o.title).join(', ')}` }),
-          ...next.map(o => o.room === t.room
+          seat && el('span', { className: 'seat', textContent: `Stay seated for ${seat.title}, ${seat.start}` }),
+          ...next.filter(o => o !== seat).map(o => o.room === t.room
             ? el('span', { className: 'rec stay', textContent: 'Stay in room' })
             : el('span', { className: 'tight', textContent: `⚠ Only ${gap(o)} min to get to ${o.room} for ${o.title}` })))),
       ...body(t),
       el('div', { className: 'set' }, ...tagButtons(t, drawPlan)),
       el('div', { className: 'set' }, ...listButtons(t, drawPlan),
+        el('button', { textContent: 'Room schedule', onclick: () => openRoom(t) }),
         el('button', { textContent: 'Sort again', onclick: () => { choose(t.id, null); drawPlan(); } }), calendarButton(t), shareButton(t)));
     d.style.setProperty('--c', PRIORITIES[k][1]);
     d.dataset.id = t.id;
@@ -368,7 +412,7 @@ function bringBack(k) {
 function addTag(name) {
   name = name.trim();
   if (!name) return listSay('Type a name first.');
-  const plain = n => n.replace('💃', '').trim().toLowerCase();
+  const plain = n => n.replace(/💃|💺/gu, '').trim().toLowerCase();
   const same = Object.entries({ ...PRIORITIES, ...allTags() }).find(([, [n]]) => plain(n) === plain(name));
   if (same) return PRIORITIES[same[0]] || TAGS[same[0]] ? listSay(`${same[1][0]} already exists.`) : bringBack(same[0]);
   if (full()) return;
@@ -467,7 +511,7 @@ $('restore').onchange = async e => {
     lists.custom.push(...got.lists.custom.filter(l => !mine.includes(l.id)));
     // Keep a list removed only if nothing restored needs it.
     lists.removed = [...new Set([...lists.removed, ...got.lists.removed])].filter(k => !used.includes(k) || got.lists.removed.includes(k));
-    ({ lists, tags } = adoptWatchLater(lists, tags));
+    ({ lists, tags } = adoptStandardTags(lists, tags));
     useLists();
     const ok = save('lists', lists) && save('tags', tags) && save('choices', choices); save('history', history);
     draw();
