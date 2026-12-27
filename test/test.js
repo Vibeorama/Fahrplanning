@@ -117,7 +117,9 @@ assert.deepEqual(await change('Two','12:15',both),[]);assert.deepEqual(await cha
 for(const c of [{g4:'yes',g5:'prio'},{g4:'prio',g5:'yes'},{g4:'prio',g5:'prio'}])assert.equal((await change('Two','12:05',c)).length,1);assert.deepEqual(await change('Two','12:05',{g4:'yes',g5:'maybe'}),[]);assert.deepEqual(await change('Two','11:55',both),[]);
 
 // room schedule: the talk before can be added as a seat warmer, from the plan and from a card
-await change('One','12:15',{g5:'yes',g4:'maybe'});await p.locator('#list details',{hasText:'number 5'}).locator('summary').click();await p.click('#list details[open] >> text=Room schedule');
+await change('One','12:15',{g5:'yes',g4:'maybe'});await p.locator('#list details',{hasText:'number 5'}).locator('summary').click();await p.click('#list details[open] >> text=Room schedule');await p.click('#dialog >> text=Close');
+await p.locator('#list details',{hasText:'number 5'}).locator('summary').click();await p.locator('#list details',{hasText:'number 5'}).locator('summary .room').click();assert.equal(await p.locator('#list details[open]').count(),0); // the room opens its schedule, not the talk
+
 assert.deepEqual(await p.locator('#dialog .day strong').allTextContents(),['Talk number 4','Talk number 5']);assert.match(await p.textContent('#dialog .warm'),/number 4.*ends 15 min before/);
 await p.click('#dialog .warm .main');assert.deepEqual(await ch(),{g5:'yes',g4:'prio'});assert.deepEqual(await tg(),{g4:['seat']});assert(await p.locator('#dialog .warm .main').isDisabled());
 await p.click('#dialog .day button >> nth=0');assert.equal(await p.textContent('#dialog h2'),'Talk number 4');await p.click('#dialog .room');assert.match(await p.textContent('#dialog .warm'),/first one/);await p.click('#dialog >> text=Close');

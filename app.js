@@ -79,9 +79,11 @@ function body(t) {
   ];
 }
 
+// preventDefault: in the plan it sits in a row that would otherwise open or close.
+const roomButton = t => el('button', { className: 'room', textContent: t.room, ariaLabel: `${t.room}: see what else is in this room`, onclick: e => { e.preventDefault(); openRoom(t); } });
 const where = t => [
   el('div', { className: 'when', textContent: when(t) }),
-  el('button', { className: 'room', textContent: t.room, ariaLabel: `${t.room}: see what else is in this room`, onclick: () => openRoom(t) }), recLabel(t),
+  roomButton(t), recLabel(t),
 ];
 // One button per priority, with the talk's current one highlighted.
 function listButtons(t, after) {
@@ -365,7 +367,7 @@ function drawPlan() {
     const d = el('details', { className: k === 'maybe' && clash.length ? 'beaten' : '', open: open.includes(t.id) },
       el('summary', {}, el('i'), el('b', { textContent: t.start }),
         el('span', {}, el('strong', { textContent: t.title }),
-          el('div', { className: 'meta', textContent: `${isLate(t) ? `Night to ${realDate(t)} · ` : ''}${t.room} · ${t.mins} min · ${PRIORITIES[k][0]}` }), recLabel(t),
+          el('div', { className: 'meta' }, isLate(t) && `Night to ${realDate(t)} · `, roomButton(t), ` · ${t.mins} min · ${PRIORITIES[k][0]}`), recLabel(t),
           ...tagsOf(t).map(n => { const s = el('span', { className: `rec label ${n === 'fun' ? 'fun' : ''}`, textContent: TAGS[n][0] }); s.style.setProperty('--c', TAGS[n][1]); return s; }),
           clash.length && el('span', { className: 'clash', textContent: `Overlaps ${clash.map(o => o.title).join(', ')}` }),
           seat && el('span', { className: 'seat', textContent: `Stay seated for ${seat.title}, ${seat.start}` }),
