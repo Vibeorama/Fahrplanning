@@ -120,14 +120,15 @@ function download(file) {
 const eventLink = t => new URL('./', location.href).href.split(/[?#]/)[0] + '#event=' + encodeURIComponent(t.id);
 
 function openShare(t) {
-  const url = eventLink(t), info = `${t.title}\n${when(t)}, ${t.room}`, note = el('p', { className: 'meta', role: 'status' });
+  const url = eventLink(t), message = `${t.title}\n${when(t)}, ${t.room}\n${url}`, note = el('p', { className: 'meta', role: 'status' });
   const copy = async () => {
-    try { await navigator.clipboard.writeText(`${info}\n${url}`); note.textContent = 'Copied with title, time and room.'; }
+    try { await navigator.clipboard.writeText(message); note.textContent = 'Copied with title, time and room.'; }
     catch { note.replaceChildren('Copy this link: ', el('span', { className: 'link', textContent: url })); }
   };
   // Only the event goes into the link, never your lists or choices.
   const send = async () => {
-    try { await navigator.share({ title: t.title, text: info, url }); }
+    // The link is part of the text: given separately, many iPhone apps keep only the link.
+    try { await navigator.share({ title: t.title, text: message }); }
     catch (e) { if (e.name !== 'AbortError') copy(); }
   };
   const code = el('div', { className: 'qr', role: 'img', ariaLabel: `QR code for ${t.title}` });

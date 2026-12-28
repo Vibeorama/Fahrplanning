@@ -142,11 +142,11 @@ const B='http://localhost:8123/';
 await plan({g1:'yes'});await p.evaluate(()=>{navigator.share=async d=>{window.sent=d};Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.copied=t}},configurable:true})});
 await p.click('#tab-sort');await p.click('.card:not(.next) .share');await p.waitForSelector('dialog .qr svg path',{state:'attached'});
 await p.keyboard.press('h');assert.deepEqual(await ch(),{g1:'yes'}); // sorting keys are off behind the dialog
-await p.click('text=Share link');await p.click('#dialog >> text=Copy link');const sent=await p.evaluate(()=>window.sent);
-assert.equal(sent.url,B+'#event=g2');assert.match(sent.text,/Talk number 2\nDay 1.*11:30, Zero/);assert.equal(await p.evaluate(()=>window.copied),sent.text+'\n'+sent.url);
+await p.click('#dialog >> text=Share link');await p.click('#dialog >> text=Copy link');const sent=await p.evaluate(()=>window.sent);
+assert.equal(sent.url,undefined);assert.match(sent.text,/^Talk number 2\nDay 1.*11:30, Zero\n/);assert(sent.text.endsWith('\n'+B+'#event=g2'));assert.equal(await p.evaluate(()=>window.copied),sent.text);
 await p.click('#dialog >> text=Close');assert.deepEqual(await ch(),{g1:'yes'});
 const c2=await b.newContext({viewport:{width:360,height:700}});await c2.route('https://api.events.ccc.de/**',r=>r.fulfill({json:f2,headers:{'access-control-allow-origin':'*'}}));
-const n=await c2.newPage();await n.goto(sent.url);await n.waitForSelector('#dialog[open] h2');assert.equal(await n.textContent('#dialog h2'),'Talk number 2');
+const n=await c2.newPage();await n.goto(sent.text.split('\n').pop());await n.waitForSelector('#dialog[open] h2');assert.equal(await n.textContent('#dialog h2'),'Talk number 2');
 await n.click('dialog .set >> text=Pure fun');await n.click('dialog .set >> text=Maybe');assert.deepEqual(await n.locator('dialog [aria-pressed=true]').allTextContents(),['Maybe','💃 Pure fun']);assert.equal(await n.evaluate(()=>localStorage['fahrplanning.choices']+localStorage['fahrplanning.tags']),'{"g2":"maybe"}{"g2":["fun"]}');
 await n.click('#dialog >> text=Close');await n.evaluate(()=>{location.hash='#event=g4'});await n.waitForSelector('dialog[open]');assert.equal(await n.textContent('#dialog h2'),'Talk number 4');
 await n.goto('about:blank');await n.goto(B+'#event=nope%3Cimg%3E');await n.waitForSelector('dialog[open]');assert.equal(await n.textContent('#dialog h2'),'Event not found');
